@@ -337,3 +337,69 @@ class TestAByElectionClosesOneSeatNotTheMarket:
         text = "ঠাকুরগাঁও-১ আসনের উপনির্বাচন ... ২০ হতে ২২ অক্টোবর ২০২৬ ব্যাংক বন্ধ"
         segs = N.extract_segments(text, TODAY)
         assert any(s.kind == "range" for s in segs) and N.local_scope(text, segs) is None
+
+
+class TestTheYearlyHolidayListIsNotAClosureNotice:
+    """SDAD letter 25 of 29-Nov-2026 is BB's 2027 holiday LIST. Read as a closure notice its table ("3 Day 9 and 10
+    March") was unreadable and most dates were past the forward window, so it sat PENDING as a defect every December.
+    Its dates come from BB's holiday page (fetchers/holidays.py, cross-checked against weekdays and day counts), and the
+    calendar-list rule is loud if that page never delivers the year - so settling it here hides nothing."""
+    URL = "https://www.bb.org.bd/mediaroom/circulars/sdad/nov292026sdadl25.pdf"
+    TITLE = "SDAD Circular Letter No. 25: List of Holidays for the Year 2027"
+    ROW = {"url": URL, "title": TITLE, "published_date": D(2026, 11, 29), "department": "sdad"}
+
+    def test_it_is_settled_without_reading_the_pdf_and_without_touching_the_calendar(self):
+        eng, s = _world()
+        before = s.query(HolidayCalendar).count()
+        calls = []
+        res = N.process(s, [self.ROW], lambda u: calls.append(u) or "3 Day 9 and 10 March 2027", today=D(2026, 12, 3))
+        s.commit()
+        assert calls == [] and res["pending"] == 0 and res["yearly_list"] == 1
+        assert s.query(HolidayCalendar).count() == before
+        n = s.query(CalendarNotice).one()
+        assert n.status == "YEARLY_LIST" and n.notified_utc is not None
+
+    def test_a_list_already_parked_pending_is_settled_on_the_next_run(self):
+        eng, s = _world()
+        s.add(CalendarNotice(url=self.URL, published_date=D(2026, 11, 29), title=self.TITLE, kind="CLOSURE",
+                             status="PENDING", reason="connector not recognised", first_seen_utc=datetime.datetime.utcnow()))
+        s.commit()
+        N.process(s, [self.ROW], lambda u: "", today=D(2026, 12, 3)); s.commit()
+        assert s.query(CalendarNotice).one().status == "YEARLY_LIST"
+
+    def test_a_human_decision_still_wins(self):
+        eng, s = _world()
+        dec = [{"url": self.URL, "decision": "reject", "dates": [], "quote": "list only"}]
+        N.process(s, [self.ROW], lambda u: "", today=D(2026, 12, 3), decisions=dec); s.commit()
+        assert s.query(CalendarNotice).one().status == "REJECTED"
+
+    def test_a_closure_notice_with_an_unreadable_date_is_still_pending(self):
+        """Only the yearly LIST is routed away: a real closure letter the code cannot read stays PENDING and loud."""
+        eng, s = _world()
+        row = {"url": "https://x/closure.pdf", "title": "SDAD Circular Letter No. 26: Closure of Scheduled Banks",
+               "published_date": D(2026, 12, 1), "department": "sdad"}
+        res = N.process(s, [row], lambda u: "3 Day 9 and 10 December 2026", today=D(2026, 12, 3))
+        assert res["pending"] == 1
+
+    def test_the_day_word_is_not_read_as_a_list_of_days(self):
+        """'3 Day 9 and 10 March' must never become 3, 9 and 10 March: the 3 is a day COUNT, not a date."""
+        segs = N.extract_segments("3 Day 9 and 10 March 2027", D(2026, 12, 3))
+        assert all(D(2027, 3, 3) not in sg.dates for sg in segs)
+
+    def _validate(self, monkeypatch, gazetted_2027):
+        import validate
+        eng, s = _world()
+        s.add(CalendarNotice(url=self.URL, published_date=D(2026, 11, 29), title=self.TITLE, kind="CLOSURE",
+                             status="YEARLY_LIST", reason="list", first_seen_utc=datetime.datetime.utcnow()))
+        if gazetted_2027:
+            s.add(HolidayCalendar(calendar_date=D(2027, 2, 21), holiday_name="Shaheed Day", holiday_type="GAZETTED"))
+        s.commit()
+        monkeypatch.setattr(validate, "get_session", lambda: sessionmaker(bind=eng)())
+        rep = validate.integrity_check(limit_per_rule=200)
+        return [i for i in rep["issues"] + rep["notices"] if i.startswith("calendar-list")]
+
+    def test_a_year_the_holiday_page_never_delivered_is_reported(self, monkeypatch):
+        assert self._validate(monkeypatch, gazetted_2027=False)
+
+    def test_a_year_the_holiday_page_delivered_is_quiet(self, monkeypatch):
+        assert not self._validate(monkeypatch, gazetted_2027=True)

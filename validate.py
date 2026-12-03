@@ -13,6 +13,7 @@ Run after every refresh/reconcile; surfaced at /api/meta/quality so the
 dashboard shows data health and you never have to spot a mislabel by eye again.
 """
 import datetime
+import re
 from sqlalchemy import text
 from db import get_session
 
@@ -42,6 +43,43 @@ def _load_freshness_logic():
 
 _LAG = _load_freshness_logic()
 import engines.absences as _absences
+
+
+def _ts(v):
+    """A database timestamp as a naive datetime (SQLite hands back text), or None."""
+    if v is None or hasattr(v, "year"):
+        return v
+    return datetime.datetime.fromisoformat(str(v)[:19])
+
+
+# A silent PC is a DEFECT (an email through the data-integrity issue) once it has missed this many hours of a Dhaka working
+# day's BB hours: repo and FX rates pages keep only the latest day, so a day not read before BB moves on is lost for good.
+# On 1-2 Dec 2026 the old rule (a notice until two working days had passed) sent nothing while two days were lost.
+PC_SILENT_ALERT_HOURS = 3.0
+BB_HOURS_DHAKA = (9, 20)                 # [09:00, 20:00) Dhaka: when BB publishes and the PC's refreshes run
+PROXY_COVER_HOURS = 3.0                  # a proxy run that read BB this recently stands in for the PC (fetchers/bb_proxy.py)
+
+
+def pc_silent_verdict(last_pc, last_proxy_ok, now, holidays):
+    """(severity, message) for a desk PC last heard from at `last_pc` (UTC), or None when it is not silent enough to say so.
+    Pure, so the thresholds are tested without a clock or a database."""
+    dhaka = datetime.timedelta(hours=6)
+    silent_h = (now - last_pc).total_seconds() / 3600.0
+    wd = _EXPECT.working_days_between((last_pc + dhaka).date(), (now + dhaka).date(), holidays)
+    local = now + dhaka
+    in_bb_hours = _EXPECT.is_working_day(local.date(), holidays) and BB_HOURS_DHAKA[0] <= local.hour < BB_HOURS_DHAKA[1]
+    proxy_covering = last_proxy_ok is not None and (now - last_proxy_ok) <= datetime.timedelta(hours=PROXY_COVER_HOURS)
+    lost = "daily pages that keep only the latest day (repo, FX rates) lose it for good"
+    if silent_h > 10 and wd >= 2:
+        return ("defect", f"the desk PC has not read Bangladesh Bank for {silent_h:.0f}h ({wd} working day(s)) - it is off, "
+                          f"asleep or signed out; {lost}")
+    if in_bb_hours and silent_h > PC_SILENT_ALERT_HOURS and not proxy_covering:
+        return ("defect", f"the desk PC has not read Bangladesh Bank for {silent_h:.0f}h during BB's working hours and no "
+                          f"proxy run read it either - turn the PC on and sign in (or check its scheduled tasks); {lost}")
+    if silent_h > 10 and wd >= 1:
+        return ("notice", f"the desk PC has not read Bangladesh Bank for {silent_h:.0f}h ({wd} working day(s))"
+                          + (" - a proxy run is reading BB meanwhile" if proxy_covering else f" - {lost}"))
+    return None
 
 
 def _holidays_set():
@@ -627,6 +665,29 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                                        f"Confirm it in data/seeds/calendar_decisions.yaml: {url}")
         except Exception:
             s.rollback()                       # table not migrated yet on this DB
+
+        # ---- BB's yearly holiday list must reach the calendar ----
+        # The list circular is not parsed (engines/calendar_notices.py, YEARLY_LIST): its dates come from BB's holiday page.
+        # If that page has not delivered the year's gazetted holidays, every maturity and settlement in that year is rolled
+        # as though Bangladesh never closes - a notice while the year is ahead, a defect once it has begun.
+        try:
+            for url, title in q("SELECT url, title FROM calendar_notices WHERE status = 'YEARLY_LIST'"):
+                m = re.search(r"20\d\d", str(title or ""))
+                if not m:
+                    continue
+                y = int(m.group())
+                if y > today.year + 1:
+                    continue
+                n_y = q("SELECT COUNT(*) FROM holiday_calendar WHERE holiday_type = 'GAZETTED' "
+                        "AND calendar_date >= :a AND calendar_date <= :b",
+                        a=datetime.date(y, 1, 1), b=datetime.date(y, 12, 31))[0][0]
+                if not n_y:
+                    add("calendar-list", f"BB published its {y} holiday list ({url}) but holiday_calendar holds no gazetted "
+                                         f"{y} holidays - BB's holiday page (fetchers/holidays.py) has not delivered "
+                                         f"them; maturities and settlements in {y} roll as if nothing closes",
+                        "defect" if today.year >= y else "notice")
+        except Exception:
+            s.rollback()
 
         # ---- payment dates must be rolled under the CURRENT calendar ----
         # Events are re-rolled every pipeline run, so a stale payment_date means
@@ -1378,16 +1439,11 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
             if _last_pc is None:
                 add("pc-silent", "no step has ever been recorded by the desk PC - nothing is reading Bangladesh Bank", "notice")
             else:
-                if not hasattr(_last_pc, "year"):
-                    _last_pc = datetime.datetime.fromisoformat(str(_last_pc)[:19])
-                _dhaka = datetime.timedelta(hours=6)
-                _silent_h = (datetime.datetime.utcnow() - _last_pc).total_seconds() / 3600.0
-                _wd = _EXPECT.working_days_between((_last_pc + _dhaka).date(), (datetime.datetime.utcnow() + _dhaka).date(),
-                                                   _holidays_set())
-                if _silent_h > 10 and _wd >= 1:
-                    add("pc-silent", f"the desk PC has not read Bangladesh Bank for {_silent_h:.0f}h ({_wd} working day(s)) - it is off, "
-                                     f"asleep or signed out; daily pages that keep only the latest day lose it for good",
-                        "defect" if _wd >= 2 else "notice")
+                _last_proxy = q("SELECT MAX(run_utc) FROM step_runs WHERE machine = 'github-proxy' AND status = 'ok'")[0][0]
+                _now = datetime.datetime.utcnow()
+                _pcs = pc_silent_verdict(_ts(_last_pc), _ts(_last_proxy), _now, _holidays_set())
+                if _pcs:
+                    add("pc-silent", _pcs[1], _pcs[0])
         except Exception:
             s.rollback()
 

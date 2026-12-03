@@ -877,6 +877,7 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
         return []
 
     from bs4 import BeautifulSoup
+    from fetchers.bb_proxy import add_chrome_proxy
 
     cutoff_date  = datetime.date.today() - datetime.timedelta(days=days_back)
     download_dir = tempfile.mkdtemp(prefix="bb_omo_")
@@ -891,6 +892,7 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
         opts.add_argument("--window-size=1920,1080")
         opts.add_argument("--no-sandbox")
         opts.add_argument("--disable-dev-shm-usage")
+        add_chrome_proxy(opts)
         opts.add_experimental_option("prefs", {
             "plugins.always_open_pdf_externally": True,
             "download.default_directory":         download_dir,

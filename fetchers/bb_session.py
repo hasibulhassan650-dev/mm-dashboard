@@ -183,6 +183,7 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
     from selenium.webdriver.support.ui import WebDriverWait
 
     from fetchers.bb_health import BBMaintenance, looks_like_maintenance
+    from fetchers.bb_proxy import add_chrome_proxy
     global _F5_EXHAUSTED
     _precheck(url)                      # BBMaintenance here costs ~2s, not ~5min
     if _F5_EXHAUSTED >= 2:
@@ -203,6 +204,7 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
+        add_chrome_proxy(options)
 
         driver = None
         try:

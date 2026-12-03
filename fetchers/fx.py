@@ -99,12 +99,14 @@ def fetch_fx_auctions() -> List[Dict]:
         return []
 
     import time
+    from fetchers.bb_proxy import add_chrome_proxy
 
     options = uc.ChromeOptions()
     options.add_argument("--window-position=-10000,-10000")
     options.add_argument("--window-size=1920,1080")
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
+    add_chrome_proxy(options)
 
     driver = None
     try:

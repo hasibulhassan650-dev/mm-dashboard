@@ -62,6 +62,11 @@ GENERAL_HOLIDAY = re.compile(r"general holiday", re.I)
 # money market. The seat is a place name glued to a one- or two-digit number; "Dhaka-1000" (the postcode in
 # every letterhead) and "Ref-05.00.0000" (a memo number) are not, which the lookahead keeps out.
 CONSTITUENCY = re.compile(r"[ঀ-৿]{3,}-\d{1,2}(?![\d.])")
+# BB's yearly holiday LIST ("List of Holidays for the Year 2027") is not a closure notice: its table ("3 Day 9 and 10 March")
+# does not read as a closure and most of its dates are past the forward window, so it went PENDING every December (2-Dec-2026).
+# The same list is on BB's holiday page, which fetchers/holidays.py reads with the dates, weekday names and day counts
+# cross-checked; validate.py raises a defect if that year's gazetted holidays have not arrived by the time the year begins.
+YEARLY_LIST_TITLE = re.compile(r"list of holidays|holiday list|ছুটির\s*তালিকা", re.I)
 
 
 class Segment:
@@ -317,16 +322,22 @@ def process(session, rows: List[Dict], read_pdf: Callable[[str], Optional[str]],
     first_run = session.query(CalendarNotice).count() == 0
     for r in rows:
         n = session.query(CalendarNotice).filter_by(url=r["url"]).one_or_none()
-        if n is not None and n.status in ("APPLIED", "HISTORICAL", "REJECTED", "REGIONAL") and r["url"] not in by_decision:
+        if n is not None and n.status in ("APPLIED", "HISTORICAL", "REJECTED", "REGIONAL", "YEARLY_LIST") \
+                and r["url"] not in by_decision:
             continue
-        text_ = read_pdf(r["url"])
+        yearly = YEARLY_LIST_TITLE.search(r["title"] or "") and r["url"] not in by_decision
+        text_ = None if yearly else read_pdf(r["url"])
         if n is None:
             n = CalendarNotice(url=r["url"], published_date=r["published_date"], department=r["department"],
                                title=r["title"], kind="CLOSURE", first_seen_utc=now)
             session.add(n)
         dec = by_decision.get(r["url"])
         seg_dates: List[datetime.date] = []
-        if dec:
+        if yearly:
+            verdict = {"status": "YEARLY_LIST", "dates": [], "quote": (r["title"] or "")[:400],
+                       "reason": "BB's yearly holiday list - its dates are read from BB's holiday page with weekdays and day "
+                                 "counts cross-checked (fetchers/holidays.py), not from this PDF"}
+        elif dec:
             if dec["decision"] == "reject":
                 verdict = {"status": "REJECTED", "dates": [], "quote": dec["quote"], "reason": "rejected by a human decision"}
             else:
@@ -357,7 +368,7 @@ def process(session, rows: List[Dict], read_pdf: Callable[[str], Optional[str]],
         n.status, n.reason, n.evidence_quote = verdict["status"], verdict["reason"], verdict["quote"]
         n.dates_json = json.dumps([str(d) for d in verdict["dates"]])
         n.decided_utc = now
-        if verdict["status"] in ("HISTORICAL", "REGIONAL") or (first_run and verdict["status"] != "PENDING"):
+        if verdict["status"] in ("HISTORICAL", "REGIONAL", "YEARLY_LIST") or (first_run and verdict["status"] != "PENDING"):
             n.notified_utc = now                # the backlog (and a local closure) is recorded, not announced
         elif before != verdict["status"]:
             n.notified_utc = None               # a change of state is news again
