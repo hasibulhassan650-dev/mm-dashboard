@@ -378,6 +378,8 @@ def _fetch_with_chrome_f5() -> Optional[str]:
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         add_chrome_proxy(options)
+        from fetchers.bb_session import quiet_chrome
+        quiet_chrome(options)
         driver = None
         try:
             driver = uc.Chrome(options=options, version_main=get_chrome_version())

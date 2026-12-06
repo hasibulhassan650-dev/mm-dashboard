@@ -96,3 +96,26 @@ def test_the_pc_installer_runs_the_jobs_when_nobody_is_signed_in():
     src = open(os.path.join(_ROOT, "install_news_task.ps1"), encoding="utf-8").read()
     for needle in ('"S4U"', "-AtStartup", "-RestartCount", "RTCWAKE"):
         assert needle in src, needle
+
+
+def test_every_chrome_launched_for_bb_has_no_window():
+    """The owner must never see Chrome pop up when a scheduled job runs. Off-screen positioning still flashed a window and a
+    taskbar button; every BB Chrome must be made headless through bb_session.quiet_chrome."""
+    import re
+    for dirpath, _d, files in os.walk(os.path.join(_ROOT, "fetchers")):
+        for f in files:
+            if not f.endswith(".py"):
+                continue
+            src = open(os.path.join(dirpath, f), encoding="utf-8").read()
+            for m in re.finditer(r"(\w+)\s*=\s*uc\.ChromeOptions\(\)", src):
+                assert f"quiet_chrome({m.group(1)})" in src, f"{f}: a Chrome launch that would show a window"
+
+
+def test_quiet_chrome_is_headless_unless_debugging(monkeypatch):
+    from fetchers.bb_session import quiet_chrome
+    monkeypatch.delenv("BB_CHROME_VISIBLE", raising=False)
+    o = _Opts()
+    assert quiet_chrome(o) is True and "--headless=new" in o.args
+    monkeypatch.setenv("BB_CHROME_VISIBLE", "1")
+    o = _Opts()
+    assert quiet_chrome(o) is False and o.args == []

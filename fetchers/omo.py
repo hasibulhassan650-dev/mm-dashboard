@@ -893,6 +893,8 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
         opts.add_argument("--no-sandbox")
         opts.add_argument("--disable-dev-shm-usage")
         add_chrome_proxy(opts)
+        from fetchers.bb_session import quiet_chrome
+        headless = quiet_chrome(opts)
         opts.add_experimental_option("prefs", {
             "plugins.always_open_pdf_externally": True,
             "download.default_directory":         download_dir,
@@ -902,6 +904,13 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
         })
 
         driver = uc.Chrome(options=opts, version_main=chrome_ver)
+        if headless:
+            # A windowless Chrome still downloads with the prefs above in current versions; this makes it explicit, so the
+            # PDFs land in download_dir whatever the Chrome version.
+            try:
+                driver.execute_cdp_cmd("Page.setDownloadBehavior", {"behavior": "allow", "downloadPath": download_dir})
+            except Exception as exc:
+                log.warning("could not set the headless download folder: %s", exc)
 
         from selenium.webdriver.common.by import By
 

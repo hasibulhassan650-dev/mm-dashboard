@@ -107,6 +107,8 @@ def fetch_fx_auctions() -> List[Dict]:
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     add_chrome_proxy(options)
+    from fetchers.bb_session import quiet_chrome
+    quiet_chrome(options)
 
     driver = None
     try:
