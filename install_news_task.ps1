@@ -16,6 +16,10 @@
 #       BB's firewall shows GitHub's servers a CAPTCHA, so the refresh jobs there fail and email you;
 #       this PC is the one machine BB lets in. GitHub keeps running them as a backup.
 #
+# Every job is started through run_hidden.vbs. wscript.exe is a GUI-subsystem program, so the console of the
+# PowerShell it launches is created hidden and no window ever flashes; launching powershell.exe from the task
+# directly shows a console for a fraction of a second on every run.
+#
 # Run once, from this folder:   powershell -ExecutionPolicy Bypass -File .\install_news_task.ps1
 # Remove them later with:       Unregister-ScheduledTask -TaskName "MM Dashboard Liquidity Watch" -Confirm:$false
 #                               Unregister-ScheduledTask -TaskName "MM Dashboard Calendar Watch" -Confirm:$false
@@ -55,6 +59,12 @@ if ($admin) {
 }
 $logdir = Join-Path $env:LOCALAPPDATA "mm_dashboard"
 New-Item -ItemType Directory -Force $logdir | Out-Null
+$jobdir = Join-Path $logdir "jobs"
+New-Item -ItemType Directory -Force $jobdir | Out-Null
+$shim = Join-Path $dir "run_hidden.vbs"
+if (-not (Test-Path $shim)) { throw "run_hidden.vbs is missing next to this script: without it every job would flash a console window." }
+$wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
+if (-not (Test-Path $wscript)) { $wscript = "wscript.exe" }
 
 function Register-Job($name, $module, $moduleArgs, $minutes, $logName, $envSet = "", $limitMinutes = 20, $dailyAt = "") {
     $log = Join-Path $logdir $logName
@@ -64,9 +74,19 @@ function Register-Job($name, $module, $moduleArgs, $minutes, $logName, $envSet =
     # Keep the log across re-installs (it is the evidence of what the last run did); only trim one that has grown large, and never
     # fail the install because a running job holds its log open.
     try { if ((Test-Path $log) -and ((Get-Item $log).Length -gt 8MB)) { Remove-Item $log -Force } } catch { }
-    $cmd = "Set-Location '$dir'; $envSet `$env:PYTHONIOENCODING='utf-8'; Add-Content -Encoding utf8 '$log' ('--- ' + (Get-Date -Format s) + ' python=$py'); & '$py' -m $module $moduleArgs 2>&1 | ForEach-Object { [string]`$_ } | Add-Content -Encoding utf8 '$log'; exit `$LASTEXITCODE"
-    $action = New-ScheduledTaskAction -Execute "powershell.exe" -WorkingDirectory $dir `
-        -Argument "-NoProfile -WindowStyle Hidden -Command `"$cmd`""
+    # The work is a .ps1 next to the logs, started by run_hidden.vbs, so the console is created hidden and no
+    # window flashes. A file also keeps the long command out of a -Command string, where quoting can go wrong.
+    $script = Join-Path $jobdir (($name -replace '[^A-Za-z0-9]+', '_').Trim('_') + ".ps1")
+    @"
+Set-Location '$dir'
+$envSet
+`$env:PYTHONIOENCODING='utf-8'
+Add-Content -Encoding utf8 '$log' ('--- ' + (Get-Date -Format s) + ' python=$py')
+& '$py' -m $module $moduleArgs 2>&1 | ForEach-Object { [string]`$_ } | Add-Content -Encoding utf8 '$log'
+exit `$LASTEXITCODE
+"@ | Set-Content -Encoding utf8 $script
+    $action = New-ScheduledTaskAction -Execute $wscript -WorkingDirectory $dir `
+        -Argument "//nologo //B `"$shim`" `"$script`""
     if ($dailyAt) {
         # One or more times, comma-separated ("12:00,19:00"): a run cut short by a shutdown or sign-out (the PC is turned off at
         # times) would otherwise leave a whole day without its full read. The one-refresh-at-a-time lock stops overlaps and the
