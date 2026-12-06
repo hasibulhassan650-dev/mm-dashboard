@@ -1,0 +1,47 @@
+name: WARP probe (can a GitHub runner reach BB through Cloudflare WARP?)
+
+# Diagnostic only: reads four public BB pages directly, then again through Cloudflare WARP, and prints OK/BLOCKED per page.
+# No secrets, no database, writes nothing. Runs on pushes to the probe/warp branch or by hand.
+on:
+  push:
+    branches: [probe/warp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install the readers
+        run: pip install curl_cffi beautifulsoup4 lxml undetected-chromedriver selenium setuptools
+      - name: Direct (GitHub's own address)
+        run: |
+          curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp)=' || true
+          python .github/probe/bb_reach_probe.py direct | tee direct.json
+      - name: Install and connect Cloudflare WARP
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -q && sudo apt-get install -y -q cloudflare-warp
+          sleep 3
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos connect
+          for i in $(seq 1 20); do warp-cli --accept-tos status | grep -q Connected && break; sleep 2; done
+          warp-cli --accept-tos status
+          curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp)='
+      - name: Through WARP
+        run: python .github/probe/bb_reach_probe.py warp | tee warp.json
+      - name: Summary
+        if: always()
+        run: |
+          echo "## BB reachability" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat direct.json warp.json >> $GITHUB_STEP_SUMMARY 2>/dev/null || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
