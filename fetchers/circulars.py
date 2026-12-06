@@ -72,7 +72,8 @@ def fetch_listing() -> Dict:
 
     from fetchers.bb_health import check_response, looks_blocked_page
     try:
-        r = cr.get(CIRCULAR_URL, impersonate="chrome", timeout=90)
+        from fetchers.bb_session import bb_request
+        r = bb_request(CIRCULAR_URL, timeout=90)
         check_response(r)
     except Exception as exc:
         return {"rows": [], "transport_error": f"{type(exc).__name__}: {str(exc)[:160]}"}
@@ -86,7 +87,8 @@ def read_pdf_text(url: str) -> Optional[str]:
     """The PDF's text, or None when it could not be fetched as a PDF."""
     from curl_cffi import requests as cr
     try:
-        r = cr.get(url, impersonate="chrome", timeout=60)
+        from fetchers.bb_session import bb_request
+        r = bb_request(url, timeout=60)
     except Exception as exc:
         log.warning("circular PDF %s: %s", url, type(exc).__name__)
         return None

@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 30
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      BB_PROXY_URL: ${{ secrets.BB_PROXY_URL }}   # optional: a Bangladesh proxy for when the PC is off (fetchers/bb_proxy.py)
       FETCH_MODE: "light"    # skip Step 1 GSOM
       OMO_DAYS_BACK: "35"    # just catch new press releases; history already stored
       OMO_MAX_FILES: "35"
@@ -65,8 +66,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Route BB through the Bangladesh proxy if the desk PC is not reading
+        # BB's firewall blocks GitHub's addresses. With the BB_PROXY_URL secret set and the PC silent for 90+ min, this starts
+        # a local forwarder to a Bangladesh proxy (fetchers/bb_proxy.py); without the secret it does nothing.
+        if: env.BB_PROXY_URL != ''
+        run: |
+          pip install pproxy==2.7.9
+          python -m fetchers.bb_proxy start
+
       - name: Run light refresh (Chrome under virtual display)
         run: |
+          # Only this command goes through the proxy (when the step above started it); GitHub and Supabase never do.
+          if [ -n "${BB_PROXY:-}" ]; then
+            export HTTPS_PROXY="$BB_PROXY" HTTP_PROXY="$BB_PROXY" NO_PROXY="localhost,127.0.0.1,github.com,api.github.com,supabase.co,supabase.com"
+          fi
           xvfb-run -a --server-args="-screen 0 1920x1080x24 -ac" python weekly_fetch.py
 
       - name: Data integrity gate

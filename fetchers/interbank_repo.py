@@ -141,7 +141,8 @@ def fetch_interbank_repo() -> List[Dict]:
     """
     from curl_cffi import requests as creq
     try:
-        r = creq.get(_URL, impersonate="chrome", timeout=40)
+        from fetchers.bb_session import bb_request
+        r = bb_request(_URL, timeout=40)
         check_response(r)
         rows = parse_interbank_repo_html(r.text)
         log.info("Interbank repo: parsed %d rows (BB shows only the last 5 trading days)",
@@ -161,7 +162,8 @@ def fetch_interbank_repo_month(month: datetime.date) -> List[Dict]:
     from curl_cffi import requests as creq
     label = month.strftime("%B, %Y")
     try:
-        r = creq.post(_URL, data={"date_picker": label}, impersonate="chrome", timeout=40)
+        from fetchers.bb_session import bb_request
+        r = bb_request(_URL, data={"date_picker": label}, timeout=40)
         check_response(r)
         rows = parse_interbank_repo_html(r.text)
         log.info("Interbank repo %s: parsed %d rows", label, len(rows))

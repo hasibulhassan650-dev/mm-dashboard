@@ -80,7 +80,12 @@ def test_headlines_without_one_clear_dollar_amount_are_not_claims():
 
 def test_the_press_never_turns_the_build_red(monkeypatch):
     import validate
-    s = _world([(D(2026, 11, 12), "Sell", 200.0)], [(datetime.datetime(2026, 11, 18, 10), "BB sells $220m from reserves")])
+    # Relative to the real clock: validate judges against today, so fixed November dates aged past the 10-day wait into
+    # UNCONFIRMED (a notice) and the test failed from 29-Nov on. A claim 3 days old, our fetch ok an hour ago, is WAITING.
+    now = datetime.datetime.utcnow()
+    s = _world([(D.today() - datetime.timedelta(days=9), "Sell", 200.0)],
+               [(now - datetime.timedelta(days=3), "BB sells $220m from reserves")],
+               fx_ok_utc=now - datetime.timedelta(hours=1))
     monkeypatch.setattr(validate, "get_session", lambda: s)
     v = validate.integrity_check()
     assert not [i for i in v["issues"] if i.startswith("fx-news")]

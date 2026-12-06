@@ -125,7 +125,8 @@ def parse_interbank_fx_html(html: str, segment_hint: Optional[str] = None) -> Li
 
 
 def _get(session, url, data=None):
-    r = session.post(url, data=data, timeout=40) if data else session.get(url, timeout=40)
+    from fetchers.bb_session import bb_request          # clears BB's F5 challenge by itself when an address is challenged
+    r = bb_request(url, data=data, timeout=40)
     check_response(r)
     return r.text
 

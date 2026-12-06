@@ -10,6 +10,7 @@ Solution: Chrome clears the JS challenge and captures session cookies;
 curl_cffi replays them with Chrome's exact TLS fingerprint.
 """
 import logging
+import os
 from typing import Optional
 
 log = logging.getLogger(__name__)
@@ -183,6 +184,7 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
     from selenium.webdriver.support.ui import WebDriverWait
 
     from fetchers.bb_health import BBMaintenance, looks_like_maintenance
+    from fetchers.bb_proxy import add_chrome_proxy
     global _F5_EXHAUSTED
     _precheck(url)                      # BBMaintenance here costs ~2s, not ~5min
     if _F5_EXHAUSTED >= 2:
@@ -203,6 +205,8 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
+        add_chrome_proxy(options)
+        quiet_chrome(options)
 
         driver = None
         try:
@@ -357,3 +361,54 @@ def fetch_with_retry(fetch_once, attempts: int = 3, delay: int = 4, label: str =
                 time.sleep(delay)
     log.error("%s: all %d attempts failed (last: %s)", label, attempts, last_exc)
     return []
+
+
+def quiet_chrome(options) -> bool:
+    """Run Chrome with NO window: the owner must never see a browser pop up when a scheduled job reads BB.
+
+    Headless (the 'new' mode, which is the full browser without a window) passes BB's F5 challenge: verified on 7-Dec-2026 against
+    the reference-rate page, which returned its real table. The old off-screen trick (--window-position=-10000) still flashed a
+    window and a taskbar button on every run. Set BB_CHROME_VISIBLE=1 to watch a run while debugging. Returns True when headless."""
+    if os.environ.get("BB_CHROME_VISIBLE") == "1":
+        return False
+    options.add_argument("--headless=new")
+    options.add_argument("--window-size=1920,1080")
+    return True
+
+
+_HOP_COOKIES: dict = {}      # one F5 clearance per process, reused by every plain request
+
+
+def bb_request(url: str, data: Optional[dict] = None, timeout: int = 40):
+    """A plain request to BB (GET, or POST when `data` is given) that clears BB's F5 challenge by itself.
+
+    On the desk PC a plain request is let through, so this costs nothing and no browser starts. From a data-centre address
+    (GitHub's runners) BB answers with its 'Please enable JavaScript' challenge; then ONE headless Chrome visit clears it and
+    its cookies let every later plain request through, page loads and month searches alike (verified from a GitHub runner
+    on 7-Dec-2026: exchange rates, interbank repo incl. a month POST, reference rates and the press list all returned real
+    tables). Returns the curl_cffi response, so callers keep using .text/.content/.status_code and check_response()."""
+    from curl_cffi import requests as cf
+    from fetchers.bb_health import looks_blocked_page
+
+    def send(session):
+        return session.post(url, data=data, timeout=timeout) if data else session.get(url, timeout=timeout)
+
+    first = send(cf.Session(impersonate="chrome"))
+    if not looks_blocked_page(first.text or ""):
+        return first
+    for attempt in (1, 2):
+        if "pair" not in _HOP_COOKIES or attempt == 2:
+            try:
+                _HOP_COOKIES["pair"] = get_f5_cookies(url)
+            except Exception as exc:
+                log.warning("bb_request: could not clear BB's challenge for %s (%s)", url, type(exc).__name__)
+                return first
+        cookies, ua = _HOP_COOKIES["pair"]
+        s = cf.Session(impersonate="chrome")
+        s.headers.update({"User-Agent": ua, "Referer": url, "Accept-Language": "en-US,en;q=0.9"})
+        for name, val in cookies.items():
+            s.cookies.set(name, val, domain="www.bb.org.bd")
+        r = send(s)
+        if not looks_blocked_page(r.text or ""):
+            return r
+    return r
