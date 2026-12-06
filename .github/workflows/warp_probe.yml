@@ -25,6 +25,7 @@ jobs:
         run: |
           curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp)=' || true
           python .github/probe/bb_reach_probe.py direct | tee direct.json
+          python .github/probe/bb_reach_probe.py direct hop | tee hop.json
       - name: Install and connect Cloudflare WARP
         run: |
           curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
