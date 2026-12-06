@@ -114,7 +114,8 @@ def fetch_fx_rates() -> List[Dict]:
     """
     from curl_cffi import requests as creq
     try:
-        r = creq.get(_URL, impersonate="chrome", timeout=40)
+        from fetchers.bb_session import bb_request
+        r = bb_request(_URL, timeout=40)
         check_response(r)
         rows = parse_fx_rates_html(r.text)
         log.info("FX rates: %d currencies for %s",

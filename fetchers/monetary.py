@@ -33,7 +33,8 @@ _MON = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
 
 
 def _soup(slug: str) -> BeautifulSoup:
-    r = creq.get(_BASE + slug, impersonate="chrome", timeout=30)
+    from fetchers.bb_session import bb_request
+    r = bb_request(_BASE + slug, timeout=30)
     check_response(r)
     return BeautifulSoup(r.text, "lxml")
 
