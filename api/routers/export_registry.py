@@ -58,7 +58,7 @@ EXPORTS: List[Export] = [
            "Every auction with bids received and accepted, the cover ratio, "
            "yield ranges, weighted-average price and the devolvement yield.",
            ["months", "date_from", "date_to"],
-           "primary_yield_snapshots", "auction_date",
+           "auction_events", "auction_date",          # what auction_logic reads (from Jul-2025), not the yields table
            sheets="Auctions · Summary"),
     Export("schedule", "Redemption & Coupon Schedule by product",
            "/api/flows/by-product/export",

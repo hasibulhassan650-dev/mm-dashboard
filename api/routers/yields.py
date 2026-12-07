@@ -172,7 +172,7 @@ def get_provisional_curve():
 
 
 @router.get("/slope")
-def get_curve_slope(months: int = Query(24, ge=3, le=60)):
+def get_curve_slope(months: int = Query(24, ge=3, le=120)):   # the yields page asks for 10 years (120)
     """
     Yield-curve slope over time, built from primary auction yields.
     Tenors auction on different dates, so for each date with a new print we
