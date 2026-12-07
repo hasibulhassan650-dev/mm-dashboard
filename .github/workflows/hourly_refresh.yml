@@ -66,15 +66,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Skip when the desk PC already refreshed
+        # Supabase's free plan allows 5 GB of egress a month (exceeded in Nov-2026). When the PC's last refresh finished
+        # cleanly in the last 75 min, this run would only re-read the same pages, so everything below is skipped.
+        id: pc
+        run: python -m fetchers.bb_proxy covered >> "$GITHUB_OUTPUT"
+
       - name: Route BB through the Bangladesh proxy if the desk PC is not reading
         # BB's firewall blocks GitHub's addresses. With the BB_PROXY_URL secret set and the PC silent for 90+ min, this starts
         # a local forwarder to a Bangladesh proxy (fetchers/bb_proxy.py); without the secret it does nothing.
-        if: env.BB_PROXY_URL != ''
+        if: env.BB_PROXY_URL != '' && steps.pc.outputs.skip != 'true'
         run: |
           pip install pproxy==2.7.9
           python -m fetchers.bb_proxy start
 
       - name: Run light refresh (Chrome under virtual display)
+        if: steps.pc.outputs.skip != 'true'
         run: |
           # Only this command goes through the proxy (when the step above started it); GitHub and Supabase never do.
           if [ -n "${BB_PROXY:-}" ]; then
@@ -83,7 +90,7 @@ jobs:
           xvfb-run -a --server-args="-screen 0 1920x1080x24 -ac" python weekly_fetch.py
 
       - name: Data integrity gate
-        if: always()
+        if: always() && steps.pc.outputs.skip != 'true'
         uses: ./.github/actions/integrity-gate
         with:
           fail-job: "false"   # the alert issue is the report; BB blocks this runner, the PC does the reading
@@ -95,7 +102,7 @@ jobs:
         # the refresh failed - a release already stored is still news. Not
         # always(): that also runs in a CANCELLED job and would race the
         # replacement run's announcer.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pc.outputs.skip != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m engines.announce publish

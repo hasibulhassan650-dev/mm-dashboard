@@ -69,6 +69,34 @@ def pc_is_reading(now: Optional[datetime.datetime] = None) -> bool:
     return (now - last) <= datetime.timedelta(minutes=PC_FRESH_MINUTES)
 
 
+PC_COVERED_MINUTES = 75        # GitHub's hourly run is redundant when the PC refreshed cleanly this recently
+
+
+def pc_covered(now: Optional[datetime.datetime] = None) -> bool:
+    """True when the PC's latest refresh finished within PC_COVERED_MINUTES with no failed step: GitHub's hourly run would
+    then only re-read the same BB pages and spend Supabase egress (free plan: 5 GB/month, exceeded Nov-2026). Any doubt
+    (no database, no PC row, a failed step) is False - a redundant run costs a little, a missed BB day cannot be undone."""
+    try:
+        from sqlalchemy import text
+        from db import get_session
+        s = get_session()
+        try:
+            last = s.execute(text("SELECT MAX(run_utc) FROM step_runs WHERE machine = 'pc'")).scalar()
+            if last is None:
+                return False
+            failed = s.execute(text("SELECT COUNT(*) FROM step_runs WHERE machine = 'pc' AND run_utc = :t "
+                                    "AND status = 'failed'"), {"t": last}).scalar()
+        finally:
+            s.close()
+    except Exception as exc:
+        print(f"bb_proxy: could not read the PC's last run ({exc}) - GitHub refreshes", file=sys.stderr)
+        return False
+    if not hasattr(last, "year"):
+        last = datetime.datetime.fromisoformat(str(last)[:19])
+    now = now or datetime.datetime.utcnow()
+    return not failed and (now - last) <= datetime.timedelta(minutes=PC_COVERED_MINUTES)
+
+
 def forwarder_args(upstream: str, auth_file: str) -> list:
     """pproxy's command line for `upstream` (http://user:pass@host:port). The credentials go in `auth_file` (pproxy's
     '##<file>' form) so they never appear in the process list or a log."""
@@ -125,5 +153,10 @@ def start() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["start"]:
         sys.exit(start())
-    print("usage: python -m fetchers.bb_proxy start")
+    if sys.argv[1:] == ["covered"]:
+        # GitHub step output: skip=true when the PC already refreshed cleanly (hourly_refresh.yml)
+        covered = pc_covered()
+        print(f"skip={'true' if covered else 'false'}")
+        sys.exit(0)
+    print("usage: python -m fetchers.bb_proxy start|covered")
     sys.exit(2)

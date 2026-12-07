@@ -841,6 +841,10 @@ def _run():
     log.info("--- Step 15: local backup ---")
     if LIGHT:
         log.info("Backup: skipped in light/hourly mode (taken once a day by the full run)")
+    elif os.environ.get("GITHUB_ACTIONS") == "true":
+        # A runner's disk is thrown away after the job, so a backup there kept nothing and read the whole database
+        # (~23 MB of Supabase egress, 3x a day: a large share of the free plan's 5 GB/month). The PC keeps the backups.
+        log.info("Backup: skipped on GitHub (the runner's disk is discarded; the desk PC keeps the backups)")
     else:
         _m = len(errors)
         try:
@@ -905,6 +909,11 @@ def _run():
                         quality.get("issue_count"), quality.get("issues"))
         else:
             log.info("Data integrity: clean (0 issues)")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # The integrity gate step that follows reuses this verdict instead of running validate.py again: every
+            # check reads ~4 MB from Supabase, and the free plan's 5 GB/month egress was exceeded in Nov-2026.
+            import json as _json
+            Path("integrity.json").write_text(_json.dumps(quality, indent=2, default=str), encoding="utf-8")
     except Exception as exc:
         quality = {"ok": None, "error": str(exc)}
         log.warning("integrity_check failed: %s", exc)

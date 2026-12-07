@@ -35,7 +35,13 @@ runs:
         # validate.py must ALWAYS leave parseable JSON behind: when it crashes
         # (it did, for five days, on an import error) an empty file made the
         # next line fail with a confusing JSONDecodeError instead of saying so.
-        python validate.py > integrity.json 2> integrity.err || true
+        # A refresh in this job (weekly_fetch.py) already wrote its verdict here: reuse it rather than read the whole
+        # database a second time (Supabase free-plan egress). Anything doubtful - no file, unreadable, ok=null - re-runs.
+        if [ -s integrity.json ] && python -c "import json,sys;sys.exit(0 if json.load(open('integrity.json')).get('ok') is not None else 1)" 2>/dev/null; then
+          echo "Reusing the verdict the refresh just computed (integrity.json)"
+        else
+          python validate.py > integrity.json 2> integrity.err || true
+        fi
         if ! python -c "import json;json.load(open('integrity.json'))" 2>/dev/null; then
           echo "::error::validate.py produced no verdict — it crashed before checking anything."
           sed -n '1,40p' integrity.err || true
