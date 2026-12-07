@@ -356,10 +356,19 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
         # payments-per-year (2 half-yearly, 4 quarterly). Genuine short FIRST
         # coupons (ACT365_SHORT_FIRST) are legitimately pro-rated and excluded.
         # Catches any regression back to day-count amounts (the 4608 vs 4621 bug).
+        # The database applies the same test and returns only the rows that fail it (every coupon used to come back each
+        # run: ~6,700 rows of Supabase egress, hourly). Python below re-checks each returned row with the original rule.
         for r in q("SELECT isin, scheduled_date, amount_bdt_mill, coupon_rate_used_pct, "
-                   "outstanding_used_bdt_mill, calc_method FROM coupon_events "
-                   "WHERE calc_method LIKE 'APPROX_%' AND outstanding_used_bdt_mill > 0 "
-                   "AND coupon_rate_used_pct > 0"):
+                   "outstanding_used_bdt_mill, calc_method FROM ("
+                   " SELECT isin, scheduled_date, amount_bdt_mill, coupon_rate_used_pct, outstanding_used_bdt_mill, "
+                   " calc_method, CAST(outstanding_used_bdt_mill AS DOUBLE PRECISION) "
+                   "   * (CAST(coupon_rate_used_pct AS DOUBLE PRECISION) / 100) "
+                   "   / (CASE WHEN calc_method LIKE '%HFLY' THEN 2 ELSE 4 END) AS expected "
+                   " FROM coupon_events "
+                   " WHERE calc_method LIKE 'APPROX_%' AND outstanding_used_bdt_mill > 0 "
+                   " AND coupon_rate_used_pct > 0) c "
+                   "WHERE ABS(COALESCE(amount_bdt_mill, 0) - expected) "
+                   "      >= CASE WHEN expected * 0.001 > 0.5 THEN expected * 0.001 ELSE 0.5 END * 0.999"):
             div = 2 if str(r[5]).endswith("HFLY") else 4
             expected = r[4] * (r[3] / 100) / div
             if abs((r[2] or 0) - expected) > max(0.5, expected * 0.001):
