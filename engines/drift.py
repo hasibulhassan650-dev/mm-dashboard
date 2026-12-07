@@ -91,7 +91,35 @@ def findings(session, today: datetime.date = None) -> List[str]:
     cut = today - datetime.timedelta(days=RECENT_DAYS)
     out: List[str] = []
 
+    pg = session.get_bind().dialect.name == "postgresql"
     for table, col, datecol, factor, floor, note in WATCHED:
+        if pg:
+            # Same medians, computed by Postgres: the whole column used to come back on every run (~1.3 MB of Supabase
+            # egress per integrity check, every hour; the free plan's 5 GB/month was exceeded in Nov-2026).
+            # percentile_cont(0.5) averages the two middle values, exactly as _median does.
+            try:
+                r = session.execute(text(
+                    f"SELECT COUNT(*) FILTER (WHERE {datecol} < :cut), "
+                    f"percentile_cont(0.5) WITHIN GROUP (ORDER BY {col}) FILTER (WHERE {datecol} < :cut), "
+                    f"COUNT(*) FILTER (WHERE {datecol} >= :cut), "
+                    f"percentile_cont(0.5) WITHIN GROUP (ORDER BY {col}) FILTER (WHERE {datecol} >= :cut) "
+                    f"FROM {table} WHERE {col} IS NOT NULL AND {col} > 0"), {"cut": cut}).fetchone()
+            except Exception:
+                session.rollback()
+                continue
+            n_hist, hm, n_recent, rm = r[0] or 0, r[1], r[2] or 0, r[3]
+            if n_hist < floor or not n_recent or not hm or hm <= 0:
+                continue
+            hm, rm = float(hm), float(rm)
+            ratio = rm / hm
+            if ratio >= factor or ratio <= 1.0 / factor:
+                out.append(
+                    f"{table}.{col}: the last {RECENT_DAYS} days sit at a median of "
+                    f"{rm:,.4g} against {hm:,.4g} for the previous {n_hist:,} rows "
+                    f"— {ratio:,.2g}x. A number that parses and is still wrong is what "
+                    f"a unit change looks like ({note}). Check BB's page before "
+                    f"trusting anything downstream of this field.")
+            continue
         try:
             rows = session.execute(text(
                 f"SELECT {datecol}, {col} FROM {table} "
