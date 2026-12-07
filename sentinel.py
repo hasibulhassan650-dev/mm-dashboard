@@ -38,6 +38,19 @@ DEPLOY_GRACE_MIN = 45   # time to allow Vercel to build+deploy a new commit
 RUN_STALE_HOURS = 6
 
 
+def _deploy_current(deployed: str, last_touch: str) -> bool:
+    """True when the deployed commit IS or comes AFTER the last commit touching the project. Vercel builds every push to
+    main, so the deployed SHA is normally newer than the last api/ or frontend/ commit; '!=' alone kept issue #64 open
+    for weeks on current deploys. A SHA git does not know falls back to plain equality."""
+    if deployed == last_touch:
+        return True
+    try:
+        return subprocess.run(["git", "merge-base", "--is-ancestor", last_touch, deployed],
+                              capture_output=True).returncode == 0
+    except Exception:
+        return False
+
+
 def _http(url, timeout=25, tries=2):
     """One blip is not an outage: an unreachable answer is retried once before it is reported (every blip used to open an
     UPTIME issue, the next run closed it, and each was an email). An HTTP error status is an answer and is not retried."""
@@ -97,7 +110,7 @@ def check():
             api_age = (datetime.datetime.now(datetime.timezone.utc).timestamp() - api_ts) / 60
         except Exception:
             api_head, api_age = "", 0
-        if api_deployed and api_head and api_deployed != api_head and api_age > DEPLOY_GRACE_MIN:
+        if api_deployed and api_head and not _deploy_current(api_deployed, api_head) and api_age > DEPLOY_GRACE_MIN:
             problems.append(f"Stale API deploy: serving {api_deployed}, the last commit touching api/ is {api_head} "
                             f"({int(api_age)} min old, past {DEPLOY_GRACE_MIN}-min grace)")
 
@@ -117,7 +130,7 @@ def check():
             age_min = (datetime.datetime.now(datetime.timezone.utc).timestamp() - head_ts) / 60
         except Exception:
             head, age_min = "", 0
-        if deployed and head and deployed != head and age_min > DEPLOY_GRACE_MIN:
+        if deployed and head and not _deploy_current(deployed, head) and age_min > DEPLOY_GRACE_MIN:
             problems.append(f"Stale frontend deploy: serving {deployed}, main HEAD is {head} "
                             f"({int(age_min)} min old, past {DEPLOY_GRACE_MIN}-min grace)")
     # a non-200 here is not fatal on its own (older builds may still gate it)

@@ -19,3 +19,10 @@ def test_the_auctions_export_measures_coverage_on_the_table_it_reads():
     block = reg.split('Export("auctions",', 1)[1].split("Export(", 1)[0]
     logic = (ROOT / "api/routers/auction_logic.py").read_text(encoding="utf-8")
     assert '"auction_events", "auction_date"' in block and "FROM auction_events" in logic
+
+
+def test_a_deploy_newer_than_the_last_touching_commit_is_current_and_an_older_one_is_stale():
+    # Issue #64 stayed open for weeks: Vercel serves the newest push, which is normally AFTER the last frontend/ commit.
+    import sentinel as S
+    assert S._deploy_current("85d6dfb", "4cb1c6c")          # 85d6dfb (OMO sheet fix) came after 4cb1c6c
+    assert not S._deploy_current("4cb1c6c", "85d6dfb")      # a deploy stuck on an older build still alarms
