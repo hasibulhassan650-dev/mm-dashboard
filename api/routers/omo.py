@@ -304,6 +304,12 @@ def export_daily_sheet(date_from: str = Query(None), date_to: str = Query(None))
         lo = lo or hi
         if lo > hi:
             raise HTTPException(status_code=422, detail="date_from is after date_to")
+        # The export page sends one span for every export (years); only the days actually stored count toward the
+        # one-year cap, or the whole history (Mar-2026 on) was refused with "at most a year".
+        first = session.execute(text("SELECT MIN(transaction_date) FROM omo_transactions")).scalar()
+        if first is not None:
+            first = first if isinstance(first, datetime.date) else datetime.date.fromisoformat(str(first)[:10])
+            lo = min(max(lo, first), hi)
         if (hi - lo).days > 366:
             raise HTTPException(status_code=422, detail="at most a year of days in one sheet")
         rows = session.execute(text("""
