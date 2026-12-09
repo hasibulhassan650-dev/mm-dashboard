@@ -103,11 +103,14 @@ def regime(call: Optional[dict], corridor: Optional[dict], fresh: Optional[dict]
     if fresh:
         inj, park = _num(fresh.get("injection_crore")), _num(fresh.get("sdf_crore"))
         if inj is not None and park is not None:
-            out["why"].append(f"on {fresh.get('date')} BB lent {inj:,.0f} cr of fresh money while banks parked {park:,.0f} cr at the SDF")
+            # GROSS dealing: a weekly 7-day repo roll is most of it (08-Dec: 22,131 dealt, 20,960 matured), so it is never
+            # presented as new money (audit A5-01)
+            out["why"].append(f"on {fresh.get('date')} BB's lending operations totalled {inj:,.0f} cr (gross, including "
+                              f"roll-overs of maturing repos) while banks placed {park:,.0f} cr at the SDF")
             if inj >= SEGMENTED_MIN_CRORE and park >= SEGMENTED_MIN_CRORE:
                 out["segmented"] = True
-                out["why"].append("a two-speed market: some banks borrow from BB while others park surplus at the floor - the "
-                                  "average hides it (the two flows are shown, not netted)")
+                out["why"].append("a two-speed market: on the same day some banks borrowed from BB while others placed surplus at "
+                                  "the floor - the average hides it (the two flows are shown, not netted)")
     return out
 
 
@@ -236,14 +239,15 @@ def rank_insights(reg: dict, drivers: dict, calendar: List[dict], omo: Optional[
     sev = {TIGHT: "alert", SURPLUS: "info", BALANCED: "info", UNKNOWN: "watch"}[label]
     head = {TIGHT: "Liquidity is TIGHT", SURPLUS: "Liquidity is in SURPLUS", BALANCED: "Liquidity is BALANCED",
             UNKNOWN: "Liquidity cannot be judged today"}[label]
-    out.append(_stmt("regime", sev, head, " ".join(reg.get("why") or []),
+    out.append(_stmt("regime", sev, head, "; ".join(reg.get("why") or []),
                      {"call_pct": (reg["inputs"].get("call") or {}).get("rate"),
                       "position_in_corridor_pct": reg.get("position_in_corridor_pct")},
                      [{"label": "Call money", "href": "/callmoney"}, {"label": "Policy corridor", "href": "/forecast"}]))
     if reg.get("segmented"):
         f = reg["inputs"].get("fresh") or {}
         out.append(_stmt("segmented", "watch", "Two-speed market: banks borrow from BB while others park at the SDF",
-                         "The average rate hides a split: weaker banks lean on BB's facilities while others hold surplus they cannot lend.",
+                         "On the same day some banks borrowed from BB's facilities while others placed surplus at the SDF; the "
+                         "average call rate hides that split. (The data does not say which banks, or why.)",
                          {"fresh_injection_crore": f.get("injection_crore"), "sdf_parked_crore": f.get("sdf_crore")},
                          [{"label": "OMO operations", "href": "/omo"}]))
     bp = drivers.get("call_change_bp")
@@ -253,9 +257,9 @@ def rank_insights(reg: dict, drivers: dict, calendar: List[dict], omo: Optional[
                          {"call_change_bp": bp}, [{"label": "Call money", "href": "/callmoney"}]))
     for m in (drivers.get("movers") or [])[:3]:
         out.append(_stmt(f"mover_{m['instrument']}", "info",
-                         f"{m['instrument']} stock {'rose' if m['change_crore'] > 0 else 'fell'} {abs(m['change_crore']):,.0f} cr in a week",
-                         f"{m['instrument']} outstanding {m['then_crore']:,.0f} -> {m['now_crore']:,.0f} cr "
-                         f"({'a mop-up' if m.get('direction') == 'ABSORPTION' else 'BB lending'}).",
+                         f"{m['instrument'].replace('_', ' ')} stock {'rose' if m['change_crore'] > 0 else 'fell'} {abs(m['change_crore']):,.0f} cr in a week",
+                         f"{m['instrument'].replace('_', ' ')} outstanding {m['then_crore']:,.0f} -> {m['now_crore']:,.0f} cr "
+                         f"({'absorption' if m.get('direction') == 'ABSORPTION' else 'BB lending'}).",
                          {"change_crore": m["change_crore"]}, [{"label": "OMO", "href": "/omo"}]))
     known = [d for d in calendar if d.get("securities_net_crore") is not None]
     drains = sorted((d for d in known if d["securities_net_crore"] <= -LARGE_DAY_CRORE), key=lambda d: d["securities_net_crore"])

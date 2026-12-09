@@ -85,24 +85,26 @@ def slots_from_facts(f: Dict) -> Dict[str, str]:
         s["lending"] = (f"BB's net lending stands at {_c(nl)} crore" +
                         (f", {_updown(chg, 'up', 'down')} {_c(chg)} crore on a week earlier" if chg else ""))
     if f.get("fresh_injection_crore") is not None and f.get("fresh_sdf_crore") is not None:
-        s["fresh"] = (f"on {_day(f.get('fresh_date'))} BB lent {_c(f['fresh_injection_crore'])} crore of fresh money while banks parked "
+        s["fresh"] = (f"on {_day(f.get('fresh_date'))} BB's lending operations totalled {_c(f['fresh_injection_crore'])} crore (gross, including "
+                      f"roll-overs of maturing repos) while banks placed "
                       f"{_c(f['fresh_sdf_crore'])} crore at the standing deposit facility")
         if f.get("segmented"):
-            s["split"] = "this is a two-speed market: some banks borrow from BB while others hold surplus they cannot lend"
+            s["split"] = "this is a two-speed market: on the same day some banks borrowed from BB while others placed surplus at the SDF"
     if f.get("movers"):
         parts = [f"{_name(m['instrument'])} ({_updown(m['change_crore'], 'up', 'down')} {_c(m['change_crore'])} crore)" for m in f["movers"]]
         s["movers"] = ("the largest facility move this week was " if len(parts) == 1 else "the largest facility moves this week were ") + ", ".join(parts)
     sw = f.get("securities_week_crore")
     s["securities_week"] = ("government securities settlements and receipts could not be summed for the week because some days are not confirmed"
                             if sw is None else
-                            f"government securities {_updown(sw, 'added', 'drained')} {_c(sw)} crore of cash over the last seven working days")
+                            f"government securities {_updown(sw, 'added', 'drained')} {_c(sw)} crore of cash over the last week")
     fx = f.get("fx_week_crore")
     s["fx_week"] = ("no BB dollar auction is on record for the week" if fx is None else
                     f"BB's dollar operations {_updown(fx, 'added', 'drained')} {_c(fx)} crore of taka over the week")
     drains = f.get("drain_days") or []
     s["drains"] = (("the heaviest scheduled securities drain is " if len(drains) == 1 else "the heaviest scheduled securities drains are ") +
                    " and ".join(f"{_weekday(d['date'], d.get('weekday', ''))} {_day(d['date'])} ({_c(d['net_crore'])} crore)" for d in drains)
-                   if drains else "no large government securities drain is scheduled in the next ten working days")
+                   if drains else "no large net securities drain (auction settlements less maturing securities) is scheduled in "
+                                  "the next ten working days")
     s["coverage"] = (f"BB's operations are known up to {_day(f.get('omo_known_to'))} and the auction calendar is published up to "
                      f"{_day(f.get('auction_calendar_to'))}; days beyond are unknown, not zero")
     if f.get("news_events"):
@@ -201,7 +203,7 @@ def final_check(text: str, facts: Dict) -> List[str]:
             for x in v:
                 collect(x)
     collect(facts)
-    allowed.update({0.0, 7.0, 10.0})                          # "seven working days", "ten working days": fixed windows of the view
+    allowed.update({0.0, 7.0, 10.0})                          # the 7-day week and "ten working days": fixed windows of the view
     # basis points are the rate gap x 100 and the call move is already in bp; derive the gap the same way the slot does
     if facts.get("call_pct") is not None and facts.get("repo_pct") is not None:
         allowed.add(float(abs(round((facts["call_pct"] - facts["repo_pct"]) * 100))))

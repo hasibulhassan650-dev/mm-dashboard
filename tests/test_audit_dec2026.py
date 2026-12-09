@@ -251,3 +251,26 @@ def test_cash_flows_columns_add_up_and_read_in_crore():
     assert "{cr(otherIn(r))}" in page and "Sukuk + Buyback (cr)" in page
     assert "k</span><span className=\"kpi-unit\">mn" not in page and "(mn)</th>" not in page
     assert "Net Govt Borrowing" in page and ">Net (mn)<" not in page
+
+
+def test_no_figure_prints_its_unit_twice_and_forecast_has_a_neutral_state():
+    # A5-05: fmtCrore() already ends in ' cr', and the forecast page appended another ('-21,706 cr cr').
+    # A5-04: the 7-day label had two states, so a week with nothing known (net 0) read 'FLUSH - downward pressure'.
+    import re
+    hits = []
+    for p in list((FRONT / "app").rglob("*.tsx")) + list((FRONT / "components").rglob("*.tsx")):
+        src = p.read_text(encoding="utf-8")
+        if re.search(r'fmtCrore\([^)]*\)\}( cr\b|</span><span className="kpi-unit">cr)', src):
+            hits.append(p.relative_to(FRONT).as_posix())
+    assert not hits, hits
+    fc = (FRONT / "app/forecast/page.tsx").read_text(encoding="utf-8")
+    assert "known flows about neutral" in fc and "net7 <= -NEUTRAL_BAND_CRORE" in fc
+
+
+def test_the_brief_never_calls_gross_dealing_fresh_money_or_claims_why_banks_behave():
+    # A5-01/A5-02: 'BB lent 22,131 cr of fresh money' was gross dealing (20,960 of it replaced maturing tranches that
+    # day); 'weaker banks ... surplus they cannot lend' is a cause no data on the site supports.
+    for p in ("api/routers/insights_logic.py", "engines/morning_brief.py"):
+        src = (ROOT / p).read_text(encoding="utf-8")
+        for phrase in ("fresh money", "cannot lend", "weaker banks", "seven working days"):
+            assert phrase not in src, (p, phrase)

@@ -4,7 +4,7 @@ import { tracker } from "@/lib/safe";
 import Link from "next/link";
 import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
-import { fmtDate, fmtCrore, fmtRate, todayDhaka } from "@/lib/format";
+import { fmtDate, fmtCrore, fmtNum, fmtRate, todayDhaka } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import LiquidityLadderChart from "@/components/LiquidityLadderChart";
 import DateRangeControl from "@/components/DateRangeControl";
@@ -93,9 +93,14 @@ export default async function ForecastPage({
   const corridorPos = war != null && cor?.sdf != null && cor?.slf != null
     ? Math.round(((war - cor.sdf) / (cor.slf - cor.sdf)) * 100) : null;
 
-  const pressure = net7 < 0
-    ? { label: "DRAINING — upward pressure on call rates", color: "var(--warn)" }
-    : { label: "FLUSH — downward pressure on call rates", color: "var(--info)" };
+  // Three states, not two: a week whose known net is small (or zero because nothing is known) is not 'FLUSH'. And the
+  // net is KNOWN flows only (securities + OMO legs on record), so the label says so (audit A5-03/A5-04).
+  const NEUTRAL_BAND_CRORE = 1000;
+  const pressure = net7 <= -NEUTRAL_BAND_CRORE
+    ? { label: "known flows drain — upward pressure on call rates", color: "var(--warn)" }
+    : net7 >= NEUTRAL_BAND_CRORE
+      ? { label: "known flows add — downward pressure on call rates", color: "var(--info)" }
+      : { label: "known flows about neutral", color: "var(--fg-mute)" };
 
   // Auction visibility: beyond the last ingested auction event, auction
   // outflows are UNKNOWN — say so, never show them as zero.
@@ -108,20 +113,20 @@ export default async function ForecastPage({
   const alerts: { tone: "warn" | "info"; text: string }[] = [];
   if (isHistory) {
     // Nothing to position for; describe what happened instead.
-    if (biggestDrain) alerts.push({ tone: "warn", text: `Tightest day in this window: ${fmtDate(biggestDrain.date)} (${biggestDrain.weekday}) at ${fmtCrore(biggestDrain.net_crore)} cr net.` });
-    if (biggestInject) alerts.push({ tone: "info", text: `Flushest day: ${fmtDate(biggestInject.date)} (${biggestInject.weekday}) at ${fmtCrore(biggestInject.net_crore)} cr net.` });
-    alerts.push({ tone: closingCum < 0 ? "warn" : "info", text: `Over the whole window known flows netted ${fmtCrore(closingCum)} cr — ${closingCum < 0 ? "a net drain" : "a net injection"}.` });
+    if (biggestDrain) alerts.push({ tone: "warn", text: `Tightest day in this window: ${fmtDate(biggestDrain.date)} (${biggestDrain.weekday}) at ${fmtCrore(biggestDrain.net_crore)} net.` });
+    if (biggestInject) alerts.push({ tone: "info", text: `Flushest day: ${fmtDate(biggestInject.date)} (${biggestInject.weekday}) at ${fmtCrore(biggestInject.net_crore)} net.` });
+    alerts.push({ tone: closingCum < 0 ? "warn" : "info", text: `Over the whole window known flows netted ${fmtCrore(closingCum)} — ${closingCum < 0 ? "a net drain" : "a net injection"}.` });
   } else if (war != null && cor?.slf != null && war >= cor.slf - 0.5)
     alerts.push({ tone: "warn", text: `Call O/N ${fmtRate(war, 2)}% is within 50 bps of the SLF ceiling (${cor.slf}%) — the system is tight; go in as a lender.` });
   else if (war != null && cor?.sdf != null && war <= cor.sdf + 0.5)
     alerts.push({ tone: "info", text: `Call O/N ${fmtRate(war, 2)}% is near the SDF floor (${cor.sdf}%) — the system is flush; fund cheap as a borrower.` });
   if (!isHistory) {
     for (const d of days.filter(x => x.date >= today && x.net_crore <= -5000).sort((a, b) => a.net_crore - b.net_crore).slice(0, 2))
-      alerts.push({ tone: "warn", text: `Large drain ${fmtDate(d.date)} (${d.weekday}): ${fmtCrore(d.net_crore)} cr net — position as a lender going in.` });
+      alerts.push({ tone: "warn", text: `Large drain ${fmtDate(d.date)} (${d.weekday}): ${fmtCrore(d.net_crore)} net — position as a lender going in.` });
     if (biggestInject && biggestInject.net_crore >= 5000 && biggestInject.date >= today)
-      alerts.push({ tone: "info", text: `Flush day ${fmtDate(biggestInject.date)} (${biggestInject.weekday}): +${fmtCrore(biggestInject.net_crore)} cr — a cheap borrowing window.` });
+      alerts.push({ tone: "info", text: `Flush day ${fmtDate(biggestInject.date)} (${biggestInject.weekday}): +${fmtCrore(biggestInject.net_crore)} — a cheap borrowing window.` });
     if (closingCum <= -10000)
-      alerts.push({ tone: "warn", text: `Cumulative known liquidity over the window is ${fmtCrore(closingCum)} cr — a sustained squeeze; keep lending capacity in reserve.` });
+      alerts.push({ tone: "warn", text: `Cumulative known liquidity over the window is ${fmtCrore(closingCum)} — a sustained squeeze; keep lending capacity in reserve.` });
   }
 
   return (
@@ -201,7 +206,7 @@ export default async function ForecastPage({
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">{isHistory ? "Window Closing Cumulative" : "Next 7d Known Net"}</span></div>
-          <div className="kpi-val"><span className="kpi-num" style={{ color: (isHistory ? closingCum : net7) < 0 ? "var(--warn)" : "var(--info)" }}>{fmtCrore(isHistory ? closingCum : net7)}</span><span className="kpi-unit">cr</span></div>
+          <div className="kpi-val"><span className="kpi-num" style={{ color: (isHistory ? closingCum : net7) < 0 ? "var(--warn)" : "var(--info)" }}>{fmtNum(isHistory ? closingCum : net7, 0)}</span><span className="kpi-unit">cr</span></div>
           <div className="kpi-sub" style={isHistory ? undefined : { color: pressure.color }}>
             {isHistory ? `net over ${from} → ${to}` : pressure.label}
           </div>
