@@ -9,7 +9,7 @@ XLSX_MEDIA = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 
 
 @router.get("")
-def get_flows(months: int = Query(6, ge=1, le=24)):
+def get_flows(months: int = Query(6, ge=1, le=120)):   # 120: 'Export all (full history)'
     """Daily net flows — coupon inflows, principal inflows, auction outflows."""
     import datetime
     since = datetime.date.today() - datetime.timedelta(days=months * 30)

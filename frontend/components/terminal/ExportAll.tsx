@@ -30,7 +30,8 @@ export default function ExportAll() {
       ] = await Promise.all([
         ok("Yield Auctions", api.yieldsRange(yFrom, yTo), []),
         ok("OMO Transactions", api.omoTransactions(3650), []),
-        ok("OMO Outstanding", api.omoOutstanding(3650), []),
+        // Outstanding is a daily balance rebuilt from tranches; the API serves at most 365 days of it.
+        ok("OMO Outstanding (last 365 d)", api.omoOutstanding(365), []),
         ok("Call Money", api.callmoney(0), { daily_summary: [], latest_breakdown: [], latest_date: null }),
         ok("FX Auctions", api.fx(0), []),
         ok("Reference Rates", api.refrate(0), []),
@@ -50,7 +51,7 @@ export default function ExportAll() {
 
       add("Yield Auctions", yields as unknown as Record<string, unknown>[]);
       add("OMO Transactions", omoTxns as unknown as Record<string, unknown>[]);
-      add("OMO Outstanding", omoOut as unknown as Record<string, unknown>[]);
+      add("OMO Outstanding 365d", omoOut as unknown as Record<string, unknown>[]);
       add("Call Money Daily", cm.daily_summary as unknown as Record<string, unknown>[]);
       add("Call Money Breakdown", cm.latest_breakdown as unknown as Record<string, unknown>[]);
       add("FX Auctions", fx as unknown as Record<string, unknown>[]);

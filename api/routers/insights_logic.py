@@ -239,7 +239,7 @@ def rank_insights(reg: dict, drivers: dict, calendar: List[dict], omo: Optional[
     out.append(_stmt("regime", sev, head, " ".join(reg.get("why") or []),
                      {"call_pct": (reg["inputs"].get("call") or {}).get("rate"),
                       "position_in_corridor_pct": reg.get("position_in_corridor_pct")},
-                     [{"label": "Call money", "href": "/call-money"}, {"label": "Policy corridor", "href": "/forecast"}]))
+                     [{"label": "Call money", "href": "/callmoney"}, {"label": "Policy corridor", "href": "/forecast"}]))
     if reg.get("segmented"):
         f = reg["inputs"].get("fresh") or {}
         out.append(_stmt("segmented", "watch", "Two-speed market: banks borrow from BB while others park at the SDF",
@@ -250,7 +250,7 @@ def rank_insights(reg: dict, drivers: dict, calendar: List[dict], omo: Optional[
     if bp is not None and abs(bp) >= CALL_MOVE_BP:
         out.append(_stmt("call_move", "watch", f"Overnight call money moved {bp:+.0f}bp in a week",
                          "A move of this size inside the corridor is a change in how much cash banks are holding.",
-                         {"call_change_bp": bp}, [{"label": "Call money", "href": "/call-money"}]))
+                         {"call_change_bp": bp}, [{"label": "Call money", "href": "/callmoney"}]))
     for m in (drivers.get("movers") or [])[:3]:
         out.append(_stmt(f"mover_{m['instrument']}", "info",
                          f"{m['instrument']} stock {'rose' if m['change_crore'] > 0 else 'fell'} {abs(m['change_crore']):,.0f} cr in a week",

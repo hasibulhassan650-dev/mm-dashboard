@@ -12,7 +12,7 @@ XLSX_MEDIA = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 
 @router.get("/transactions")
 def get_transactions(
-    days: int = Query(90, ge=1, le=365),
+    days: int = Query(90, ge=1, le=3650),   # 3650: 'Export all (full history)' asks for every stored operation
     instrument: Optional[str] = None,
 ):
     """Raw OMO transactions for the last N days."""
