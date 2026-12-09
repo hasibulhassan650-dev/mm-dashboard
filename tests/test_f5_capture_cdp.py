@@ -97,6 +97,7 @@ def chrome(monkeypatch):
     monkeypatch.setitem(sys.modules, "undetected_chromedriver", uc)
     monkeypatch.setitem(sys.modules, "selenium.webdriver.support.ui", ui)
     monkeypatch.setattr(bbs, "_precheck", lambda url: None)        # the network; never in tests
+    monkeypatch.setattr(bbs, "_plain_pass", lambda url: False)   # also the network
     monkeypatch.setattr(bbs, "get_chrome_version", lambda: 158)
     monkeypatch.setattr("time.sleep", lambda *_: None)
     _BBPage.reload_errors = 0
@@ -166,3 +167,59 @@ def test_an_fx_fetch_failure_is_raised_so_the_step_is_recorded_failed(fx, chrome
     chrome.Chrome = _Down
     with pytest.raises(RuntimeError, match="never showed its table"):
         fx.fetch_fx_auctions()
+
+
+# ── Last way in: when no browser method clears the challenge, a plain request BB lets through still reads the page ──
+
+def test_when_every_capture_fails_a_plain_request_bb_lets_through_is_used(chrome, monkeypatch):
+    """08-Dec-2026 broke the browser capture on BB's side. On the PC, BB lets a plain request through, so a broken
+    capture must not stop the read: no cookies, no agent of our own (curl_cffi's matches its TLS fingerprint)."""
+    chrome.Chrome = type("NoTable", (_BBPage,), {"page_source": "<html>challenge</html>"})
+    monkeypatch.setattr(bbs, "_plain_pass", lambda url: True)
+    assert bbs.get_f5_cookies(URL, wait_selector="div.never-there", attempts=1) == ({}, None)
+    assert bbs._F5_EXHAUSTED == 1, "the broken capture still counts against the breaker"
+
+
+def test_with_the_breaker_open_the_plain_request_is_tried_without_launching_chrome(chrome, monkeypatch):
+    launches = []
+    chrome.Chrome = type("Counting", (_BBPage,), {"__init__": lambda self, *a, **k: launches.append(1)})
+    bbs._F5_EXHAUSTED = 2
+    monkeypatch.setattr(bbs, "_plain_pass", lambda url: True)
+    assert bbs.get_f5_cookies(URL) == ({}, None) and launches == []
+    monkeypatch.setattr(bbs, "_plain_pass", lambda url: False)
+    with pytest.raises(bbs.F5Unavailable):
+        bbs.get_f5_cookies(URL)
+
+
+def test_no_agent_means_no_user_agent_header_of_our_own(monkeypatch):
+    """A None agent must not be sent as a header: curl_cffi's impersonation supplies one that matches its TLS handshake."""
+    sent = {}
+
+    class _Resp:
+        text = "<table></table>"
+        content = b"%PDF"
+        status_code = 200
+
+    class _Session:
+        def __init__(self, *a, **k):
+            self.headers, self.cookies = {}, types.SimpleNamespace(set=lambda *a, **k: None)
+
+        def get(self, url, **k):
+            sent["get"] = dict(self.headers)
+            return _Resp()
+
+        def post(self, url, **k):
+            sent["post"] = dict(self.headers)
+            return _Resp()
+
+    cf = types.ModuleType("curl_cffi.requests")
+    cf.Session = _Session
+    pkg = types.ModuleType("curl_cffi")
+    pkg.requests = cf
+    monkeypatch.setitem(sys.modules, "curl_cffi", pkg)
+    monkeypatch.setitem(sys.modules, "curl_cffi.requests", cf)
+    bbs.bb_get(URL, {}, None)
+    bbs.bb_post(URL, {"a": "1"}, {}, None)
+    assert "User-Agent" not in sent["get"] and "User-Agent" not in sent["post"]
+    bbs.bb_get(URL, {}, "UA-1")
+    assert sent["get"]["User-Agent"] == "UA-1"

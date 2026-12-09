@@ -249,6 +249,8 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
     global _F5_EXHAUSTED
     _precheck(url)                      # BBMaintenance here costs ~2s, not ~5min
     if _F5_EXHAUSTED >= 2:
+        if _plain_pass(url):
+            return {}, None
         raise F5Unavailable(
             "the F5 challenge did not clear on two separate pages in this run, so no "
             "further Chrome launches are being attempted — retrying a page that will "
@@ -308,7 +310,31 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
     log.error("F5 challenge did not clear for %s after %d attempt(s) — %d page(s) exhausted "
               "this run%s", url, attempts, _F5_EXHAUSTED,
               "; further Chrome launches are now disabled" if _F5_EXHAUSTED >= 2 else "")
+    if _plain_pass(url):
+        return {}, None
     raise last_exc if last_exc else RuntimeError("get_f5_cookies: no attempts made")
+
+
+def _plain_pass(url: str) -> bool:
+    """The last way in when no browser method cleared BB's challenge: does BB let a browser-free request through?
+
+    On the desk PC it usually does (bb_request relies on that), so a capture broken by a change on BB's side - 08-Dec-2026 -
+    need not stop the read: the caller gets ({}, None), sends no cookies, and curl_cffi presents its own Chrome identity
+    (bb_get/bb_post/bb_get_bytes send no User-Agent of their own when given None, so agent and TLS fingerprint match).
+    From a data-centre address BB answers with its challenge page, this returns False and the capture's error stands."""
+    from curl_cffi import requests as cf
+    from fetchers.bb_health import looks_blocked_page, looks_like_maintenance
+    try:
+        r = cf.Session(impersonate="chrome").get(url, timeout=30)
+    except Exception:
+        return False
+    t = r.text or ""
+    ok = (r.status_code == 200 and not looks_blocked_page(t) and not looks_like_maintenance(t)
+          and "human visitor" not in t and "support ID" not in t)
+    if ok:
+        log.warning("Chrome could not clear BB's challenge for %s, but BB lets a plain request through: reading it "
+                    "without browser cookies", url)
+    return ok
 
 
 def bb_post(url: str, data: dict, cookies: dict, ua: str) -> str:
@@ -320,13 +346,14 @@ def bb_post(url: str, data: dict, cookies: dict, ua: str) -> str:
 
     session = cf.Session(impersonate="chrome")
     session.headers.update({
-        "User-Agent":      ua,
         "Referer":         url,
         "Origin":          "https://www.bb.org.bd",
         "Accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Cache-Control":   "no-cache",
     })
+    if ua:                              # None: no browser cookies; curl_cffi sends its own matching agent
+        session.headers.update({"User-Agent": ua})
     for name, val in cookies.items():
         session.cookies.set(name, val, domain="www.bb.org.bd")
 
@@ -350,11 +377,12 @@ def bb_get(url: str, cookies: dict, ua: str) -> str:
 
     session = cf.Session(impersonate="chrome")
     session.headers.update({
-        "User-Agent":      ua,
         "Referer":         url,
         "Accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
     })
+    if ua:                              # None: no browser cookies; curl_cffi sends its own matching agent
+        session.headers.update({"User-Agent": ua})
     for name, val in cookies.items():
         session.cookies.set(name, val, domain="www.bb.org.bd")
 
@@ -381,11 +409,12 @@ def bb_get_bytes(url: str, cookies: dict, ua: str) -> bytes:
 
     session = cf.Session(impersonate="chrome")
     session.headers.update({
-        "User-Agent":      ua,
         "Referer":         url,
         "Accept":          "application/pdf,*/*",
         "Accept-Language": "en-US,en;q=0.9",
     })
+    if ua:                              # None: no browser cookies; curl_cffi sends its own matching agent
+        session.headers.update({"User-Agent": ua})
     for name, val in cookies.items():
         session.cookies.set(name, val, domain="www.bb.org.bd")
 
@@ -468,7 +497,9 @@ def bb_request(url: str, data: Optional[dict] = None, timeout: int = 40):
                 return first
         cookies, ua = _HOP_COOKIES["pair"]
         s = cf.Session(impersonate="chrome")
-        s.headers.update({"User-Agent": ua, "Referer": url, "Accept-Language": "en-US,en;q=0.9"})
+        s.headers.update({"Referer": url, "Accept-Language": "en-US,en;q=0.9"})
+        if ua:
+            s.headers.update({"User-Agent": ua})
         for name, val in cookies.items():
             s.cookies.set(name, val, domain="www.bb.org.bd")
         r = send(s)

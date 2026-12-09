@@ -70,6 +70,7 @@ def browser(monkeypatch):
         monkeypatch.setitem(sys.modules, name, mod)
     # The plain-HTTP pre-check is the network; tests must never touch it.
     monkeypatch.setattr(bbs, "_precheck", lambda url: None)
+    monkeypatch.setattr(bbs, "_plain_pass", lambda url: False)   # also the network
     monkeypatch.setattr(bbs, "get_chrome_version", lambda: 155)
     monkeypatch.setattr(bbs, "_cleanup_chrome", lambda: None)
     monkeypatch.setattr("time.sleep", lambda *_: None)
