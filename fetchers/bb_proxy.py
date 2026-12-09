@@ -84,8 +84,13 @@ def pc_covered(now: Optional[datetime.datetime] = None) -> bool:
             last = s.execute(text("SELECT MAX(run_utc) FROM step_runs WHERE machine = 'pc'")).scalar()
             if last is None:
                 return False
+            # A daily BB step that read NOTHING ('empty'/'blocked') is not cover either: on 08/09-Dec-2026 every PC run read
+            # nothing from BB while its rows said 'empty', and counting only 'failed' would have let GitHub skip its own read.
+            from engines.step_ledger import DAILY_BB_STEPS
+            daily = ", ".join(f"'{st}'" for st in sorted(DAILY_BB_STEPS))
             failed = s.execute(text("SELECT COUNT(*) FROM step_runs WHERE machine = 'pc' AND run_utc = :t "
-                                    "AND status = 'failed'"), {"t": last}).scalar()
+                                    f"AND (status = 'failed' OR (status IN ('empty', 'blocked') AND step IN ({daily})))"),
+                               {"t": last}).scalar()
         finally:
             s.close()
     except Exception as exc:

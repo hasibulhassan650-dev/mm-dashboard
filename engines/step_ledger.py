@@ -29,6 +29,15 @@ REPORTING_STEPS = DAILY_BB_STEPS | {"bgiib", "doctor", "self_heal", "pipeline", 
                                     "reserves", "policy", "monetary", "sukuk", "holidays", "known_absences", "circulars", "backup"}
 # step_health's window: a machine that has not reported inside it is not the one being judged.
 PC_RECENT_HOURS = 14.0
+# GitHub's runner was once blocked by BB's firewall as a matter of course, so its empty/blocked reads counted for nothing. Since
+# fetchers/bb_session.bb_request it reads BB itself - and on 08-Dec-2026, with the PC off, GitHub read NOTHING for 29 hours while
+# that old rule kept open_failures empty. A GitHub empty/blocked read now counts once GitHub has PROVEN it can read the step: an
+# ok read with rows within this many days before it (or the read continues a streak that did).
+GITHUB_PROVEN_DAYS = 7
+
+
+def _github_read_rows(r) -> bool:
+    return r.machine == "github" and r.status == "ok" and (getattr(r, "rows_fetched", None) or 0) > 0
 # GitHub refuses an issue body over 65,536 characters; the bundle leaves room for the header around it.
 BUNDLE_LIMIT = 60000
 BODY_LIMIT = 65000
@@ -109,9 +118,11 @@ def step_health(session, step: str, now: Optional[datetime.datetime] = None, max
     last_failure - the newest failed/blocked/empty StepRun row inside the window, or None.
     """
     from db import StepRun
+    from sqlalchemy import func
     now = now or datetime.datetime.utcnow()
     since = now - datetime.timedelta(hours=max_age_hours)
-    rows = session.query(StepRun).filter(StepRun.step == step, StepRun.run_utc >= since).order_by(StepRun.run_utc).all()
+    rows = session.query(StepRun).filter(StepRun.step == step, StepRun.run_utc >= since,
+                                      StepRun.run_utc <= now).order_by(StepRun.run_utc).all()
     if not rows:
         return False, False, None
     # The PC is the real reader and GitHub's runner is a backup that BB's firewall blocks as a matter of course: when the PC has
@@ -120,9 +131,14 @@ def step_health(session, step: str, now: Optional[datetime.datetime] = None, max
     pc = [r for r in rows if r.machine != "github"]
     rows = pc if pc else rows
     oks = [r.run_utc for r in rows if r.status == "ok"]
-    # GitHub's runner is blocked by BB's firewall as a matter of course (the PC is the real reader), so its empty/blocked reads
-    # say nothing against a step; a FAILED step counts from any machine, and any non-ok status counts from the PC.
-    bad = [r for r in rows if r.status == "failed" or (r.status in ("blocked", "empty") and r.machine != "github")]
+    # A FAILED step counts from any machine and any non-ok status counts from the PC. GitHub's empty/blocked reads count only
+    # after GitHub has proven it can read this step (GITHUB_PROVEN_DAYS) - before that, BB's firewall blocking the runner says
+    # nothing against the step.
+    gh_good = session.query(func.max(StepRun.run_utc)).filter(
+        StepRun.step == step, StepRun.machine == "github", StepRun.status == "ok", StepRun.rows_fetched > 0,
+        StepRun.run_utc >= now - datetime.timedelta(days=GITHUB_PROVEN_DAYS), StepRun.run_utc <= now).scalar()
+    bad = [r for r in rows if r.status == "failed"
+           or (r.status in ("blocked", "empty") and (r.machine != "github" or (gh_good is not None and r.run_utc > gh_good)))]
     last_ok = max(oks) if oks else None
     last_bad = bad[-1] if bad else None
     healthy = last_ok is not None and not (last_bad is not None and last_bad.run_utc > last_ok)
@@ -150,11 +166,18 @@ def current_streak(rows, now: Optional[datetime.datetime] = None) -> Optional[di
     judged = [r for r in rows if r.machine != "github"] if pc_reporting else rows
     run: list = []
     ended = False
+    gh_good = None                     # GitHub's last read with rows: its empty reads count only within GITHUB_PROVEN_DAYS of one
+    gh_streak = False                  # the current streak holds a proven GitHub read: later GitHub empties continue it
     for r in judged:
+        if _github_read_rows(r):
+            gh_good = r.run_utc
         if r.status == "ok":
-            run, ended = [], True
+            run, ended, gh_streak = [], True, False
         elif r.machine == "github" and r.status in ("blocked", "empty"):
-            continue
+            proven = gh_good is not None and r.run_utc - gh_good <= datetime.timedelta(days=GITHUB_PROVEN_DAYS)
+            if proven or gh_streak:
+                run.append(r)
+                gh_streak = True
         else:
             run.append(r)
     if not run:

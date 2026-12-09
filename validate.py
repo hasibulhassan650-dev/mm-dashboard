@@ -161,6 +161,23 @@ def _as_date(v):
         return None
 
 
+# Consecutive runs (any machine) in which a daily BB page read nothing before it is a defect: hourly runs, so ~2-3 hours.
+READS_FAILING_RUNS = 3
+
+
+def reads_failing(open_failures, outage) -> list:
+    """One defect line per daily BB page that no machine has read for READS_FAILING_RUNS runs in a row. Pure.
+    BB's own outage (outage set, or the BB_DOWN class) is the bb-outage rule's to report, not this one's."""
+    from engines.step_ledger import DAILY_BB_STEPS
+    from engines import failures as F
+    out = []
+    for f in (open_failures or []):
+        if f["step"] in DAILY_BB_STEPS and f["attempts"] >= READS_FAILING_RUNS and f["class"] != F.BB_DOWN and not outage:
+            out.append(f"{f['step']}: nothing read from Bangladesh Bank since {str(f['first_failed_utc'])[:16]} UTC "
+                       f"({f['attempts']} runs in a row, last on {f['machine']}; {f['class']}) - the site's {f['step']} data "
+                       f"stops at the last good read. Last error: {(f.get('last_error') or 'none recorded')[:160]}")
+    return out
+
 # How long a BGIIB result BB has listed but we hold no figures for may wait on BB before it counts as OUR defect.
 BGIIB_GRACE_DAYS = 5
 # A Sukuk auction release is followed, only after settlement, by a row on BB's sukuk-outstanding page; it waits this long.
@@ -1894,6 +1911,13 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
     except Exception as exc:
         from engines.step_ledger import redact as _redact
         open_failures_error = _redact(f"{type(exc).__name__}: {exc}")[:300]
+
+    # A daily BB page that NO machine has read for READS_FAILING_RUNS runs in a row is a defect NOW, not a day later. On
+    # 08-Dec-2026 BB changed its pages and every read on both machines came back empty from 09:36 UTC; the freshness rule
+    # (which needs a whole working day missing) raised it at 14:38 UTC on 09-Dec - 29 hours of a frozen site behind green runs.
+    # BB's own outage is reported by the bb-outage rule instead, and a recorded absence is excused inside open_failures.
+    for msg in reads_failing(open_failures, _outage):
+        add("reads", msg)
 
     # `ok` / `issues` / `by_table` keep their existing meaning — OUR defects —
     # so the gate and every current consumer react to exactly what they always
