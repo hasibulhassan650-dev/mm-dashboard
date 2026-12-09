@@ -14,7 +14,7 @@ import { DataWarning } from "@/components/DataWarning";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const PRODUCTS = ["Overnight", "1W", "1M", "3M"];
 

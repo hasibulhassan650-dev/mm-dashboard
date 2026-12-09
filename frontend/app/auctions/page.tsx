@@ -13,7 +13,7 @@ import { fmtDate, todayDhaka } from "@/lib/format";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const LABEL: Record<string, string> = {
   T_BOND: "T-Bond", T_BILL: "T-Bill", FRTB: "FRTB", OTHER: "Other",

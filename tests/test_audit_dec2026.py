@@ -148,3 +148,16 @@ def test_a_tenor_with_no_print_that_old_has_no_delta_not_zero():
     assert cb["monthAgo"] == [8.0, 8.75, 9.9]               # the chart line stays continuous (drawn at today's value)
     view = (FRONT / "components/terminal/views/YieldsView.tsx").read_text(encoding="utf-8")
     assert "d.weekAgoRef?.[i] != null" in view and "d.monthAgoRef?.[i] != null" in view
+
+
+def test_no_page_serves_the_previous_visits_data():
+    # A1-01: `next: { revalidate: 300 }` is stale-WHILE-revalidate: 300 s is when an entry turns stale, not its maximum
+    # age, so the first view after a quiet spell showed the previous visit's data (the audit capture showed 26-Oct figures
+    # on 09-Dec) under a fresh 'Updated' stamp. Every API read is uncached and every page renders per request.
+    import re
+    api = "\n".join(l for l in (FRONT / "lib/api.ts").read_text(encoding="utf-8").splitlines()
+                    if not l.lstrip().startswith(("//", "*", "/*")))          # code only, not the comment explaining why
+    assert re.search(r"revalidate:\s*[1-9]", api) is None and 'await fetch(url.toString(), { cache: "no-store" })' in api
+    cached = [p.relative_to(FRONT).as_posix() for p in (FRONT / "app").rglob("*.tsx")
+              if re.search(r"export const revalidate = [1-9]", p.read_text(encoding="utf-8"))]
+    assert not cached, cached

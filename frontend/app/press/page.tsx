@@ -6,7 +6,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import Unavailable from "@/components/Unavailable";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const CHIP: Record<string, { bg: string; fg: string }> = {
   BUYBACK:        { bg: "var(--pos)",  fg: "var(--pos)" },

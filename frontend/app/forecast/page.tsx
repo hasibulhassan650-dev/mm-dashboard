@@ -11,7 +11,7 @@ import DateRangeControl from "@/components/DateRangeControl";
 import LadderTable from "@/components/LadderTable";
 import Freshness from "@/components/Freshness";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 function iso(d: Date) { return d.toISOString().slice(0, 10); }
 function shift(from: string, days: number) {

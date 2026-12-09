@@ -9,7 +9,7 @@ import SeriesLineChart from "@/components/SeriesLineChart";
 import DownloadButton from "@/components/DownloadButton";
 import InfoTip from "@/components/InfoTip";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 export default async function MonetaryPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const sp = await searchParams;

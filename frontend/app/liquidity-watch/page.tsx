@@ -7,7 +7,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import LiquidityInsights from "@/components/LiquidityInsights";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 /**
  * Liquidity Watch: liquidity events reported in the Bangladeshi press that BB's own

@@ -20,7 +20,10 @@ def test_every_desk_write_route_expires_the_cache_on_success():
 
 
 def test_api_reads_carry_the_tag_the_write_routes_expire():
-    assert 'tags: ["api"]' in _read("frontend/lib/api.ts")
+    # Since 09-Dec-2026 (audit A1-01) every API read is uncached, which satisfies this more strongly than a tag: there is
+    # nothing for a saved mark to wait out. A cached read must still carry the tag the write routes expire.
+    api = _read("frontend/lib/api.ts")
+    assert 'tags: ["api"]' in api or 'await fetch(url.toString(), { cache: "no-store" })' in api
 
 
 def test_what_the_desk_types_is_never_served_from_a_cache():

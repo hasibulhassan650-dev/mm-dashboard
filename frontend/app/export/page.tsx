@@ -3,7 +3,7 @@ import type { ExportCatalog } from "@/lib/api";
 import { Panel } from "@/components/terminal/ui";
 import RelatedLinks from "@/components/RelatedLinks";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 function iso(d: Date) { return d.toISOString().slice(0, 10); }
 

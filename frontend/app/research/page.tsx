@@ -11,7 +11,7 @@ import spec from "@/lib/forecastMethod.json";
 import { Term } from "@/components/Explain";
 import { fmtDate, fmtPct, bps } from "@/lib/format";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const DASH = "—";
 const pct1 = (v: number | null) => (v == null ? DASH : `${(v * 100).toFixed(0)}%`);

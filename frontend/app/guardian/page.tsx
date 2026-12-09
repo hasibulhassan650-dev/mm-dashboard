@@ -5,7 +5,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import DownloadButton from "@/components/DownloadButton";
 import Unavailable from "@/components/Unavailable";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 function ago(iso: string | null | undefined): string {
   if (!iso) return "—";

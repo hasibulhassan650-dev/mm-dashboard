@@ -8,7 +8,7 @@ import SukukPanel from "@/components/SukukPanel";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const n2 = (v: number | null | undefined) =>
   v == null ? "" : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

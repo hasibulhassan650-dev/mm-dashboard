@@ -9,14 +9,16 @@ const BASE = "https://mm-dashboard-vac3.vercel.app";
  *  the site went blank once already. */
 export const API_BASE = BASE;
 
-/** `fresh` reads are never cached. Use it for anything the desk types in itself: it can be written from
- *  another device or straight to the API, and no route handler of ours would see that write to expire a cache. */
+/** Every read goes to the API: nothing is served from Next's data cache. With `revalidate: 300` the cache was
+ *  stale-while-revalidate, so the FIRST view after a quiet spell showed the PREVIOUS visit's data (hours or days old)
+ *  under a fresh 'Updated' stamp, and one page could mix old and new panels (audit A1-01, 09-Dec-2026). The API answers
+ *  in 0.25-0.7 s from sin1, and a stale figure on a desk is worse than a slower page. `fresh` is kept for the call sites
+ *  that state they need it (desk marks), and documents why; it no longer changes anything. */
 async function get<T>(path: string, params?: Record<string, string | number>, fresh = false): Promise<T> {
+  void fresh;
   const url = new URL(BASE + path);
   if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
-  // Tagged so a desk write can expire everything at once (app/api/desk/*): without it a mark entered a
-  // second ago sat behind up to ten minutes of cached curve.
-  const res = await fetch(url.toString(), fresh ? { cache: "no-store" } : { next: { revalidate: 300, tags: ["api"] } });
+  const res = await fetch(url.toString(), { cache: "no-store" });
   if (!res.ok) throw new Error(`API ${path} → ${res.status}`);
   return res.json();
 }

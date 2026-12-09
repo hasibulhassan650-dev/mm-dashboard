@@ -10,7 +10,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import { DataWarning } from "@/components/DataWarning";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 // BB quotes JPY, INR and LKR per unit like the rest, but they sit orders of
 // magnitude below the majors — shown with more decimals so they stay readable.

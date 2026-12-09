@@ -9,7 +9,7 @@ import SourceLink from "@/components/SourceLink";
 import Link from "next/link";
 import { todayDhaka } from "@/lib/format";
 
-export const revalidate = 300;
+export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const PAGE_SIZE = 100;
 
