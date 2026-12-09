@@ -161,3 +161,15 @@ def test_no_page_serves_the_previous_visits_data():
     cached = [p.relative_to(FRONT).as_posix() for p in (FRONT / "app").rglob("*.tsx")
               if re.search(r"export const revalidate = [1-9]", p.read_text(encoding="utf-8"))]
     assert not cached, cached
+
+
+def test_the_hourly_run_books_a_new_auction_result_into_the_ladder():
+    # A1-08 / A2-07: the hourly LIGHT run skips the GSOM pipeline, which is the only place auction RESULTS were joined to
+    # the calendar and the ladder rebuilt; a result stored hourly sat as PLANNED (the offered amount) for up to ~7 h
+    # (08-Dec 5Y: stored, still PLANNED). The light branch must do both, DB-only, whenever treasury stored rows.
+    src = (ROOT / "weekly_fetch.py").read_text(encoding="utf-8")
+    light = src.split("if LIGHT:", 1)[1].split("    else:", 1)[0]
+    assert "if treasury_rows > 0:" in light
+    assert light.index("confirm_auctions_from_results(session)") < light.index("rebuild_daily_flows(session)")
+    # treasury runs (and sets the count) before this branch
+    assert src.index("treasury_rows = result.get(\"rows\") or 0") < src.index("if LIGHT:")

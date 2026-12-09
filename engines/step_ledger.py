@@ -26,7 +26,8 @@ RETENTION_DAYS = 30
 # (remittance, reserves, ...) would hold the alert open for the whole retention window. A test fails if weekly_fetch runs a
 # step that is not listed here, or lists one that never settles.
 REPORTING_STEPS = DAILY_BB_STEPS | {"bgiib", "doctor", "self_heal", "pipeline", "secondary-gap-fill", "fx", "remittance",
-                                    "reserves", "policy", "monetary", "sukuk", "holidays", "known_absences", "circulars", "backup"}
+                                    "reserves", "policy", "monetary", "sukuk", "holidays", "known_absences", "circulars", "backup",
+                                    "ladder"}   # light-run auction confirm + ladder rebuild (audit A1-08)
 # step_health's window: a machine that has not reported inside it is not the one being judged.
 PC_RECENT_HOURS = 14.0
 # GitHub's runner was once blocked by BB's firewall as a matter of course, so its empty/blocked reads counted for nothing. Since

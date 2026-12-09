@@ -288,8 +288,10 @@ def _run():
     #      in the same run, not the next one.
     log.info("--- Step 3: Treasury yield history (%d months) ---", TREASURY_MONTHS)
     _m = len(errors)
+    treasury_rows = 0
     try:
         result = run_primary_yield_history(months_back=TREASURY_MONTHS)
+        treasury_rows = result.get("rows") or 0
         log.info("Treasury OK | new_rows=%s", result.get("rows"))
         note_step("treasury", result.get("rows"), result.get("rows"))
         errors.extend(prefixed("treasury", result.get("errors")))
@@ -304,6 +306,26 @@ def _run():
     # keep securities/secondary/flows current; light runs reuse that data.
     if LIGHT:
         log.info("--- Step 1: GSOM pipeline — SKIPPED (light/hourly mode) ---")
+        # The skipped pipeline is what joins auction RESULTS to the calendar and rebuilds the ladder, so a result stored
+        # by this hourly run sat as PLANNED (offered amount) in the cash-flow ladder until the next full run, up to ~7 h
+        # (audit A1-08 / A2-07, 09-Dec-2026). Both are DB-only, no network: run them whenever treasury stored rows.
+        if treasury_rows > 0:
+            _m = len(errors)
+            try:
+                from engines.pipeline import confirm_auctions_from_results, rebuild_daily_flows
+                session = get_session()
+                try:
+                    confirm_auctions_from_results(session)
+                    session.commit()
+                    n = rebuild_daily_flows(session)
+                    log.info("Light run: %d new auction result row(s) -> calendar confirmed, %d ladder row(s) rebuilt",
+                             treasury_rows, n)
+                finally:
+                    session.close()
+            except Exception as exc:
+                log.exception("Light-run ladder rebuild failed: %s", exc)
+                errors.append(f"ladder: {exc}")
+            _settle("ladder", errors, _m)
     else:
         log.info("--- Step 1: GSOM pipeline ---")
         _m = len(errors)
