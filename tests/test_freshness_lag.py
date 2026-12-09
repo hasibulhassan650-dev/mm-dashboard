@@ -47,4 +47,4 @@ def test_omo_is_posted_a_working_day_late_and_validate_uses_the_same_definition(
     assert F.required_date("omo", FRI) == datetime.date(2026, 11, 18)
     assert "omo" in F.PUBLISHED_NEXT_WORKING_DAY and F.DAILY_KEYS >= {"repo", "fxmarket", "omo", "callmoney"}
     src = open(os.path.join(_ROOT, "validate.py"), encoding="utf-8").read()
-    assert "_LAG.required_date(name, today)" in src
+    assert "_LAG.required_date(name, today, *_lag_cal)" in src

@@ -19,9 +19,9 @@ _EVENT_SERIES = {"yields", "omo", "fx"}      # auctions / OMO / FX interventions
 # (securities is master data → treated like an event series: fresh if checked)
 
 
-def _last_working_day(today: datetime.date) -> datetime.date:
+def _last_working_day(today: datetime.date, closed=frozenset(), open_days=frozenset()) -> datetime.date:
     from .freshness_logic import previous_working_day
-    return previous_working_day(today)
+    return previous_working_day(today, closed, open_days)
 
 
 def _run_facts(key: str, runs: dict) -> dict:
@@ -183,8 +183,14 @@ def get_status():
         if _problems is not None:
             last_errors = _problems
 
-        today = datetime.date.today()
-        lwd = _last_working_day(today)
+        from .freshness_logic import dhaka_today, load_calendar
+        today = dhaka_today()
+        try:
+            _closed, _open = load_calendar(session)
+        except Exception:
+            session.rollback()   # a failed read must not abort the rest of this status query
+            _closed, _open = frozenset(), frozenset()   # calendar unreadable: fall back to the weekend-only rule
+        lwd = _last_working_day(today, _closed, _open)
         checked_recently = _hours_since(last_run_dt) < 14   # ≥1 of the 3 daily runs landed
 
         # ── Per-dataset freshness, cadence-aware ──────────────────────────────
@@ -209,7 +215,7 @@ def get_status():
             if key in _DAILY_SERIES:
                 # daily series: current iff we hold at least the last working day
                 from .freshness_logic import required_date
-                current = latest_d is not None and latest_d >= required_date(key, today)
+                current = latest_d is not None and latest_d >= required_date(key, today, _closed, _open)
             else:
                 # event/master series: nothing is "due" daily — current iff the
                 # job checked recently (so anything published would be captured)

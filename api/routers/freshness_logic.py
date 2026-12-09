@@ -18,15 +18,41 @@ PUBLISHED_NEXT_WORKING_DAY = frozenset({"fxmarket", "fxrates", "repo", "omo"})
 DAILY_KEYS = frozenset({"callmoney", "refrate", "secondary", "fxmarket", "fxrates", "repo", "omo"})
 
 
-def previous_working_day(day: datetime.date) -> datetime.date:
-    """Most recent Bangladesh working day strictly before `day` (weekend = Friday and Saturday)."""
+# Mirrors calendar_utils.CLOSURE_SQL (the api/ deploy boundary forbids importing it): REGIONAL_HOLIDAY is not a closure,
+# WORKING_DAY is a declared working weekend day.
+_CALENDAR_SQL = "SELECT calendar_date, holiday_type FROM holiday_calendar"
+
+
+def load_calendar(session):
+    """(closed, open_days) from holiday_calendar: gazetted/circular closures, and declared working Fridays/Saturdays.
+    Without it, the day after Victory Day judged call money 'Behind' for not holding the holiday (audit A1-07)."""
+    from sqlalchemy import text
+    closed, open_days = set(), set()
+    for d, t in session.execute(text(_CALENDAR_SQL)).fetchall():
+        d = d if isinstance(d, datetime.date) else datetime.date.fromisoformat(str(d)[:10])
+        if t == "WORKING_DAY":
+            open_days.add(d)
+        elif t != "REGIONAL_HOLIDAY":
+            closed.add(d)
+    return frozenset(closed), frozenset(open_days)
+
+
+def dhaka_today(now_utc: datetime.datetime | None = None) -> datetime.date:
+    """Bangladesh's date (UTC+6, no DST). The server runs in UTC, which is yesterday from 00:00 to 06:00 Dhaka."""
+    now = now_utc or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    return (now + datetime.timedelta(hours=6)).date()
+
+
+def previous_working_day(day: datetime.date, closed=frozenset(), open_days=frozenset()) -> datetime.date:
+    """Most recent Bangladesh working day strictly before `day`: not a Friday/Saturday unless declared working, and not
+    a closure in holiday_calendar."""
     d = day - datetime.timedelta(days=1)
-    while d.weekday() in (4, 5):
+    while (d.weekday() in (4, 5) and d not in open_days) or d in closed:
         d -= datetime.timedelta(days=1)
     return d
 
 
-def required_date(key: str, today: datetime.date) -> datetime.date:
+def required_date(key: str, today: datetime.date, closed=frozenset(), open_days=frozenset()) -> datetime.date:
     """The newest data date a daily series must hold to count as current today."""
-    lwd = previous_working_day(today)
-    return previous_working_day(lwd) if key in PUBLISHED_NEXT_WORKING_DAY else lwd
+    lwd = previous_working_day(today, closed, open_days)
+    return previous_working_day(lwd, closed, open_days) if key in PUBLISHED_NEXT_WORKING_DAY else lwd

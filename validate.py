@@ -962,6 +962,13 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                 errs = []
             return not any(str(e).startswith(f"{step}:") for e in errs)
 
+        # Holidays and declared working Saturdays, so the day after a closure is not judged 'stale' (audit A1-07).
+        try:
+            _lag_cal = _LAG.load_calendar(s)
+        except Exception:
+            s.rollback()
+            _lag_cal = (frozenset(), frozenset())
+
         def _max_date(sql) -> datetime.date | None:
             v = s.execute(text(sql)).scalar()
             if isinstance(v, str):
@@ -1029,7 +1036,7 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
             # uses). Against 'today minus N days' interbank repo / FX / OMO, which BB posts a working day late, sat in
             # 'waiting' for 42-51 days: the age of a state that is simply always true, so a real stall could not show.
             if _ds is not None and _ds.cadence == _EXPECT.WORKING_DAY and name in _LAG.DAILY_KEYS:
-                min_ok = _LAG.required_date(name, today)
+                min_ok = _LAG.required_date(name, today, *_lag_cal)
             try:
                 mx = _max_date(sql)
             except Exception as exc:

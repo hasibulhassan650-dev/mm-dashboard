@@ -73,3 +73,32 @@ def test_reserves_show_the_newest_month_that_has_reserves():
         src = (FRONT / p).read_text(encoding="utf-8")
         assert "latest?.gross_reserves_usd_bn" not in src and "latest.gross_reserves_usd_bn" not in src, p
         assert ".find((m) => m.gross_reserves_usd_bn != null)" in src, p
+
+
+def _freshness():
+    spec = importlib.util.spec_from_file_location("_audit_freshness", ROOT / "api/routers/freshness_logic.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_day_after_a_bank_holiday_does_not_require_the_holiday():
+    # A1-07: only Fri/Sat counted as closed. On Thu 17-Dec-2026 (after Victory Day, Wed 16-Dec) call money would have
+    # been required for 16-Dec, which BB never publishes: 'Behind' all day and a sentinel alert. A closure is not staleness.
+    F = _freshness()
+    thu, victory = datetime.date(2026, 12, 17), datetime.date(2026, 12, 16)
+    assert F.required_date("callmoney", thu) == victory                     # the old blind rule, for contrast
+    assert F.required_date("callmoney", thu, frozenset({victory})) == datetime.date(2026, 12, 15)
+    # a series posted a working day late (OMO) steps over the holiday too
+    assert F.required_date("omo", thu, frozenset({victory})) == datetime.date(2026, 12, 14)
+    # a declared working Saturday IS a working day
+    sat = datetime.date(2026, 10, 17)
+    assert F.previous_working_day(sat + datetime.timedelta(days=1), open_days=frozenset({sat})) == sat
+
+
+def test_freshness_is_judged_on_the_dhaka_date_not_utc():
+    # A1-07: the API runs in UTC; from 00:00 to 06:00 Dhaka the UTC date is still yesterday.
+    F = _freshness()
+    assert F.dhaka_today(datetime.datetime(2026, 12, 16, 19, 0)) == datetime.date(2026, 12, 17)   # 01:00 Dhaka
+    assert F.dhaka_today(datetime.datetime(2026, 12, 16, 17, 0)) == datetime.date(2026, 12, 16)   # 23:00 Dhaka
+    meta = (ROOT / "api/routers/meta.py").read_text(encoding="utf-8")
+    assert "today = dhaka_today()" in meta and "required_date(key, today, _closed, _open)" in meta
