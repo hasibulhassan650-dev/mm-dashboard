@@ -45,7 +45,7 @@ export default async function ForecastPage({
       <>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: "var(--gap)", flexWrap: "wrap" }}>
           <Freshness updated={fresh.flows} />
-          <DateRangeControl min={forecast?.flows_data_from ?? "2025-07-01"} max={forecast?.flows_data_to ?? shift(today, 180)} from={from} to={to} />
+          <DateRangeControl min={forecast?.flows_data_from ?? "2025-07-01"} max={forecast?.flows_data_to ?? shift(today, 180)} from={from} to={to} rolling={false} />
         </div>
         {!forecast
           ? <Unavailable what={t.failed}>
@@ -129,7 +129,7 @@ export default async function ForecastPage({
       <Unavailable what={t.failed} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: "var(--gap)", flexWrap: "wrap" }}>
         <Freshness updated={fresh.flows} />
-        <DateRangeControl min={minDate} max={maxDate} from={from} to={to} />
+        <DateRangeControl min={minDate} max={maxDate} from={from} to={to} rolling={false} />
       </div>
 
       {auctionsBlind && (

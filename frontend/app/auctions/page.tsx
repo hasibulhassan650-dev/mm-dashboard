@@ -69,7 +69,7 @@ export default async function AuctionsPage({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
                     gap: 12, marginBottom: "var(--gap)", flexWrap: "wrap" }}>
         <Freshness updated={fresh.yields} />
-        <DateRangeControl min={minDate} max={maxDate} from={from} to={to} />
+        <DateRangeControl min={minDate} max={maxDate} from={from} to={to} rolling={false} />
       </div>
 
       {next ? <NextAuction data={next} /> : <Unavailable what="next-auction notice">

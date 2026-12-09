@@ -58,7 +58,7 @@ export default async function AuctionDataPage({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
                     gap: 12, marginBottom: "var(--gap)", flexWrap: "wrap" }}>
         <Freshness updated={fresh.yields} />
-        <DateRangeControl min="2007-01-01" max={shift(today, 30)} from={from} to={to} />
+        <DateRangeControl min="2007-01-01" max={shift(today, 30)} from={from} to={to} rolling={false} />
       </div>
 
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
