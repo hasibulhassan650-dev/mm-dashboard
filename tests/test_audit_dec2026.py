@@ -186,3 +186,53 @@ def test_an_event_series_is_not_current_when_no_run_read_its_page():
     assert meta._event_current(None, checked_recently=True) is True           # step never reported: old rule
     src = (ROOT / "api/routers/meta.py").read_text(encoding="utf-8")
     assert 'current = _event_current(_run_facts(key, runs).get("last_ok_run"), checked_recently)' in src
+
+
+class TestInterbankFxPrintedOnAClosedDay:
+    """A2-02: BB's interbank page printed Sat 10-Oct-2026 for Thu 08-Oct's figures. The phantom Saturday and the hole on
+    08-Oct sat in the FX Market page for two months, and the guardian's 'missing 08-Oct' issue auto-cleared. The re-date
+    is proven by the exchange-rate page's USD for 08-Oct (same market, same bid/ask/WAR), never inferred from the gap."""
+
+    def _setup(self, usd_war=123.16, target_taken=False):
+        import calendar_utils, db as dbmod
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from db import InterbankFx, FxRateDaily
+        calendar_utils.load_calendar_rows([])
+        eng = create_engine("sqlite:///:memory:"); dbmod.Base.metadata.create_all(eng); s = sessionmaker(bind=eng)()
+        D = datetime.date
+        s.add(InterbankFx(trade_date=D(2026, 10, 10), segment="SPOT", num_deals=46, volume_usd_mn=152.0,
+                          low_rate=123.10, high_rate=123.22, war_rate=123.16))
+        s.add(InterbankFx(trade_date=D(2026, 10, 10), segment="SWAP", num_deals=3, volume_usd_mn=20.0))
+        s.add(FxRateDaily(rate_date=D(2026, 10, 8), published_date=D(2026, 10, 11), currency="USD",
+                          bid_rate=123.10, ask_rate=123.22, war_rate=usd_war))
+        if target_taken:
+            s.add(InterbankFx(trade_date=D(2026, 10, 8), segment="SPOT", low_rate=1, high_rate=1, war_rate=1))
+        s.commit()
+        return s
+
+    def teardown_method(self, _m):
+        import calendar_utils
+        calendar_utils.load_holidays(set(), set())
+
+    def test_a_proven_closed_day_moves_whole_to_the_working_day_before(self):
+        from engines.repair import self_heal
+        from db import InterbankFx
+        s = self._setup()
+        rep = self_heal(s); s.commit()
+        assert rep["repaired"].get("interbank-fx-date") == 2, rep
+        assert {r.trade_date for r in s.query(InterbankFx).all()} == {datetime.date(2026, 10, 8)}
+
+    def test_without_proof_it_is_reported_and_left_alone(self):
+        from engines.repair import self_heal
+        from db import InterbankFx
+        s = self._setup(usd_war=123.30)                 # the exchange-rate page disagrees: no proof
+        rep = self_heal(s); s.commit()
+        assert not rep["repaired"].get("interbank-fx-date")
+        assert all(r.trade_date == datetime.date(2026, 10, 10) for r in s.query(InterbankFx).all())
+
+    def test_it_never_lands_on_a_day_that_already_holds_rows(self):
+        from engines.repair import self_heal
+        s = self._setup(target_taken=True)
+        rep = self_heal(s); s.commit()
+        assert not rep["repaired"].get("interbank-fx-date")

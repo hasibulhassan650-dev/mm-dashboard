@@ -182,6 +182,36 @@ def self_heal(session, limit_log: int = 40) -> dict:
         except Exception as exc:
             skipped.append(f"fx {r.currency} {r.rate_date}: {exc}")
 
+    # ── 6b. an interbank-FX day printed on a closed day, PROVEN to be the working day before it ──
+    # BB's interbank page printed Sat 10-Oct-2026 (not a working day) for the figures of Thu 08-Oct, which then had no
+    # row: the hole and the phantom both sat in the FX Market page for two months (audit A2-02). The re-date is proven,
+    # never inferred: the exchange-rate page's USD bid/ask/WAR for the target day must equal the row's low/high/WAR (the
+    # two BB pages quote the same market). No proof, or a target day already holding that segment: report, leave alone.
+    from db import InterbankFx
+    for r in session.query(InterbankFx).filter(InterbankFx.segment == "SPOT").all():
+        try:
+            if calendar_utils.is_working_day(r.trade_date):
+                continue
+            want = calendar_utils.previous_working_day(r.trade_date)
+            usd = session.query(FxRateDaily).filter(FxRateDaily.rate_date == want,
+                                                    FxRateDaily.currency == "USD").first()
+            same = lambda a, b: a is not None and b is not None and abs(a - b) < 0.005
+            if usd is None or not (same(usd.bid_rate, r.low_rate) and same(usd.ask_rate, r.high_rate)
+                                   and same(usd.war_rate, r.war_rate)):
+                skipped.append(f"interbank fx {r.trade_date} is not a working day and the exchange-rate page does not "
+                               f"prove it belongs on {want}")
+                continue
+            day = session.query(InterbankFx).filter(InterbankFx.trade_date == r.trade_date).all()
+            if session.query(InterbankFx).filter(InterbankFx.trade_date == want).first() is not None:
+                skipped.append(f"interbank fx {r.trade_date}: proven to be {want}, but {want} already holds rows")
+                continue
+            for x in day:                       # the whole printed day moves: spot, forward and swap
+                _did("interbank-fx-date", f"{x.segment} {x.trade_date} → {want} (USD {usd.bid_rate}/{usd.ask_rate} "
+                                          f"WAR {usd.war_rate} on the exchange-rate page)")
+                x.trade_date = want
+        except Exception as exc:
+            skipped.append(f"interbank fx {r.trade_date}: {exc}")
+
     # ── 7. an auction event must carry the cash BB published ─────────────────
     # The treasury refetch fills primary_yield_snapshots.sale_value; the ladder
     # reads auction_events. The value is derivable with certainty from a row we
