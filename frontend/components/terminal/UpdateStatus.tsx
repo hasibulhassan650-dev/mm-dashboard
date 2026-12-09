@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { api, type MetaStatus } from "@/lib/api";
+import { useStatus, pollNow } from "@/lib/statusStore";
 import { timeAgo, fmtDate, fmtDateTime, parseTs } from "@/lib/format";
 
 // Order datasets by importance for the panel.
@@ -14,15 +14,9 @@ function hoursSince(iso: string | null): number {
 
 export default function UpdateStatus() {
   const [open, setOpen] = React.useState(false);
-  const [s, setS] = React.useState<MetaStatus | null>(null);
+  const s = useStatus();   // the tab's one shared status poll (lib/statusStore.ts)
   const btnRef = React.useRef<HTMLButtonElement>(null);
 
-  const load = React.useCallback(() => { api.status().then(setS).catch(() => {}); }, []);
-  React.useEffect(() => {
-    load();
-    const id = setInterval(load, 120_000); // re-check every 2 min
-    return () => clearInterval(id);
-  }, [load]);
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setOpen(false); btnRef.current?.focus(); }   // close AND hand focus back to the trigger
@@ -31,15 +25,16 @@ export default function UpdateStatus() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // staleness of the most recent refresh run (3×/day ⇒ healthy if < ~10h)
+  // staleness of the most recent refresh run. Runs are HOURLY (cloud clock, 60 of 60 on time when audited 09-Dec-2026,
+  // plus the desk PC): three missed in a row is a stalled refresh, not a quiet BB (audit A1-05; was '3x/day => < 10h').
   const runAge = hoursSince(s?.last_run ?? null);
   const unreachable = !!s?.unreachable;   // the status call failed: the numbers below are placeholders, not a reading
-  const healthy = !unreachable && runAge < 10;
+  const healthy = !unreachable && runAge < 3;
   const keys = s ? ORDER.filter((k) => s.datasets[k]).concat(Object.keys(s.datasets).filter((k) => !ORDER.includes(k))) : [];
 
   return (
     <div style={{ position: "relative" }}>
-      <button ref={btnRef} className="status" onClick={() => { setOpen((o) => !o); load(); }}
+      <button ref={btnRef} className="status" onClick={() => { setOpen((o) => !o); pollNow(); }}
         title="Data update status" aria-label="Data update status" aria-expanded={open} aria-haspopup="dialog"
         style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", borderRadius: 7 }}>
         <span className="status-dot" style={{ background: healthy ? "var(--pos)" : "var(--warn)", boxShadow: `0 0 0 3px color-mix(in oklab, ${healthy ? "var(--pos)" : "var(--warn)"} 22%, transparent)` }} />
@@ -97,7 +92,12 @@ export default function UpdateStatus() {
 
             {s && s.last_run_errors.length > 0 && (
               <div style={{ fontSize: 11, color: "var(--neg)", marginBottom: 10 }}>
-                ⚠ Last run had {s.last_run_errors.length} error(s): {s.last_run_errors.join("; ").slice(0, 120)}
+                {/* Step names, not raw exception text (a BOM-prefixed BB page fragment sat beside 'all checks pass',
+                    audit F4). The integrity line above judges what is STORED; this is about READING BB. Full text on hover. */}
+                <span title={s.last_run_errors.join("\n").replace(/[\uFEFF\u200B]/g, "")}>
+                  ⚠ Reading BB: {[...new Set(s.last_run_errors.map((e) => e.split(":")[0].replace(/[\uFEFF\u200B]/g, "").trim()))].join(", ")}
+                  {" "}had a problem in its last run. Stored data is judged by the integrity line above.
+                </span>
               </div>
             )}
 
@@ -121,7 +121,7 @@ export default function UpdateStatus() {
                       <b className="mono" style={{ fontSize: 11.5, color: tone }}>{current ? "Current" : "Behind"}</b>
                       <span className="mono" style={{ display: "block", fontSize: 11, color: "var(--fg-dim)" }}
                         title="The newest date Bangladesh Bank has published that we hold">
-                        {d.latest_data ? <>data to {fmtDate(d.latest_data)}</> : "no data date"}
+                        {d.latest_data ? <>{k === "flows" ? "schedule runs to" : "data to"} {fmtDate(d.latest_data)}</> : "no data date"}
                       </span>
                       <span className="mono" style={{ display: "block", fontSize: 10.5, color: d.last_run_status === "ok" || !d.last_run ? "var(--fg-mute)" : "var(--warn)" }}
                         title="When this dataset's refresh last ran (whether or not Bangladesh Bank had anything new)">

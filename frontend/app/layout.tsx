@@ -17,6 +17,12 @@ export const metadata: Metadata = {
 // Set the persisted theme/density before paint to avoid a flash of the default.
 const THEME_INIT = `(function(){try{var t=JSON.parse(localStorage.getItem('bb_tweaks')||'{}');var h=document.documentElement;if(t.theme)h.setAttribute('data-theme',t.theme);if(t.density)h.setAttribute('data-density',t.density);if(t.accent)h.style.setProperty('--accent',t.accent);}catch(e){}})();`;
 
+/** When this server render happened. AutoRefresh recognises a landed refresh by this changing (layouts re-render only on a
+ *  hard load or router.refresh, never on a client navigation). */
+function renderedAt(): number {
+  return Date.now();
+}
+
 async function buildTicker(): Promise<TickItem[]> {
   const ticks: TickItem[] = [];
   try {
@@ -84,7 +90,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <ThemeProvider>
-          <AppShell ticker={ticker}>{children}</AppShell>
+          <AppShell ticker={ticker} renderedAt={renderedAt()}>{children}</AppShell>
         </ThemeProvider>
       </body>
     </html>

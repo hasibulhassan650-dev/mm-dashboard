@@ -7,6 +7,7 @@ import { NAV, navByPath } from "./nav";
 import { useTheme, ACCENTS, type Density } from "./ThemeProvider";
 import ExportAll from "./ExportAll";
 import UpdateStatus from "./UpdateStatus";
+import AutoRefresh from "./AutoRefresh";
 import CommandPalette from "./CommandPalette";
 
 function openCommand() { if (typeof window !== "undefined") window.dispatchEvent(new Event("bb:command")); }
@@ -139,7 +140,7 @@ function TweaksPanel() {
 import { BBOutageBanner, EscalationBanner, SourceChangeNotice, StaleDataBanner, UnreachableBanner, WaitingNotice }
   from "@/components/DataWarning";
 
-export function AppShell({ children, ticker, sub }: { children: React.ReactNode; ticker: TickItem[]; sub?: string }) {
+export function AppShell({ children, ticker, sub, renderedAt }: { children: React.ReactNode; ticker: TickItem[]; sub?: string; renderedAt: number }) {
   const path = usePathname();
   const cur = navByPath(path);
   const [collapsed, setCollapsed] = React.useState(false);
@@ -159,7 +160,8 @@ export function AppShell({ children, ticker, sub }: { children: React.ReactNode;
               <p className="view-sub">{sub || "Bangladesh money market · Bangladesh Bank data, auto-refreshed"}</p>
             </div>
             <div className="view-meta">
-              <span className="meta-dot" /> Auto-refreshed · not live
+              <span className="meta-dot" /> Refreshed hourly from BB · this page updates itself
+              <AutoRefresh renderedAt={renderedAt} />
             </div>
           </div>
           <UnreachableBanner />

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { api, type MetaStatus } from "@/lib/api";
+import { useStatus } from "@/lib/statusStore";
 import { parseTs, fmtDate, fmtDateTime } from "@/lib/format";
 
 /**
@@ -15,17 +15,7 @@ import { parseTs, fmtDate, fmtDateTime } from "@/lib/format";
  * dataset is visible on the page you actually trade from, not just on Overview.
  */
 
-function useStatus(): MetaStatus | null {
-  const [s, setS] = React.useState<MetaStatus | null>(null);
-  React.useEffect(() => {
-    let alive = true;
-    const load = () => api.status().then((r) => alive && setS(r)).catch(() => {});
-    load();
-    const id = setInterval(load, 120_000);
-    return () => { alive = false; clearInterval(id); };
-  }, []);
-  return s;
-}
+// useStatus comes from the one shared poll (lib/statusStore.ts): every banner here used to run its own 120 s loop.
 
 function daysAgo(iso: string | null | undefined): string {
   if (!iso) return "unknown";
