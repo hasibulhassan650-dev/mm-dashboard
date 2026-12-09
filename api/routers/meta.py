@@ -9,7 +9,7 @@ router = APIRouter()
 # working day's data. Event datasets (auctions / OMO operations) only exist on
 # the days BB actually transacts, so "current" means the job has *checked*
 # recently — there may simply be nothing newer to fetch.
-# The refresh runs 3x/day, every day; missing all of them for this long means
+# The refresh runs HOURLY (cloud clock + the desk PC; full refreshes 3x/day), every day; missing ~14 of them means
 # the automation is broken, not that Bangladesh Bank published nothing.
 RUN_STALE_HOURS = 14
 
@@ -27,6 +27,14 @@ def _last_working_day(today: datetime.date, closed=frozenset(), open_days=frozen
 def _run_facts(key: str, runs: dict) -> dict:
     from .status_logic import for_dataset            # lazy: tests import this module top-level
     return for_dataset(key, runs)
+
+
+def _event_current(last_ok_run, checked_recently: bool, hours: float = 14.0) -> bool:
+    """An event series is current when its step last READ its page (an ok step_runs row) within `hours`; a step that
+    has never reported falls back to 'a run happened recently'."""
+    if not last_ok_run:
+        return checked_recently
+    return _hours_since(datetime.datetime.fromisoformat(str(last_ok_run)[:19])) < hours
 
 
 def _hours_since(ts) -> float:
@@ -217,9 +225,11 @@ def get_status():
                 from .freshness_logic import required_date
                 current = latest_d is not None and latest_d >= required_date(key, today, _closed, _open)
             else:
-                # event/master series: nothing is "due" daily — current iff the
-                # job checked recently (so anything published would be captured)
-                current = checked_recently
+                # event/master series: nothing is "due" daily — current iff the job READ its page recently (so anything
+                # published would be captured). 'A run happened' is not that: on 08/09-Dec every run read nothing for
+                # ~30 h and these rows stayed green beside a reads defect (audit A1-02). The step's last ok read decides
+                # when the ledger has one; a step that has never reported keeps the old run-based rule.
+                current = _event_current(_run_facts(key, runs).get("last_ok_run"), checked_recently)
 
             datasets[key] = {
                 **_run_facts(key, runs),
@@ -238,7 +248,7 @@ def get_status():
         # can lead with the outage instead of the stale detail.
         run_age = _hours_since(last_run_dt)
         return {"datasets": datasets, "last_run": last_run, "last_run_errors": last_errors,
-                "data_health": data_health, "cadence": "Auto-refreshed 3×/day",
+                "data_health": data_health, "cadence": "Refreshed hourly from BB",
                 "checked_recently": checked_recently,
                 "pipeline_alive": bool(run_age < RUN_STALE_HOURS),
                 "run_age_hours": None if run_age == float("inf") else round(run_age, 1),

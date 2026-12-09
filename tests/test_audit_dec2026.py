@@ -173,3 +173,16 @@ def test_the_hourly_run_books_a_new_auction_result_into_the_ladder():
     assert light.index("confirm_auctions_from_results(session)") < light.index("rebuild_daily_flows(session)")
     # treasury runs (and sets the count) before this branch
     assert src.index("treasury_rows = result.get(\"rows\") or 0") < src.index("if LIGHT:")
+
+
+def test_an_event_series_is_not_current_when_no_run_read_its_page():
+    # A1-02: yields/OMO/FX read 'Current' whenever ANY run happened in 14 h; on 08/09-Dec every run read nothing for
+    # ~30 h and these rows stayed green beside the reads defect. 'The job ran' and 'the job read BB' are different facts.
+    meta = _load_router("meta")
+    now = datetime.datetime.utcnow()
+    iso = lambda h: (now - datetime.timedelta(hours=h)).isoformat()
+    assert meta._event_current(iso(30), checked_recently=True) is False      # runs happened, none read the page
+    assert meta._event_current(iso(2), checked_recently=True) is True
+    assert meta._event_current(None, checked_recently=True) is True           # step never reported: old rule
+    src = (ROOT / "api/routers/meta.py").read_text(encoding="utf-8")
+    assert 'current = _event_current(_run_facts(key, runs).get("last_ok_run"), checked_recently)' in src
