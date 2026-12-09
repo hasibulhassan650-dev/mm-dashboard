@@ -61,9 +61,11 @@ async function buildTicker(): Promise<TickItem[]> {
       const v = ms.filter((m) => m[k] != null);
       return v.length >= 2 ? [v[v.length - 1][k] as number, v[v.length - 2][k] as number] as const : null;
     };
-    if (macro.latest?.gross_reserves_usd_bn != null) {
+    // Reserves lag remittance by a month: show the newest month that HAS reserves, not drop the tick (audit A4-04).
+    const res = [...ms].reverse().find((m) => m.gross_reserves_usd_bn != null);
+    if (res?.gross_reserves_usd_bn != null) {
       const tt = lastTwo("gross_reserves_usd_bn");
-      ticks.push({ sym: "FX RES", val: "$" + macro.latest.gross_reserves_usd_bn.toFixed(2) + "B", d: tt ? diff(tt[0], tt[1]) : 0 });
+      ticks.push({ sym: "FX RES", val: "$" + res.gross_reserves_usd_bn.toFixed(2) + "B", d: tt ? diff(tt[0], tt[1]) : 0 });
     }
     if (macro.latest?.remittance_usd_mn != null) {
       const tt = lastTwo("remittance_usd_mn");

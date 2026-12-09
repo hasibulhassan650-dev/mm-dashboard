@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import NextAuction from "@/components/NextAuction";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtMonth } from "@/lib/format";
 import { OMO_INSTRUMENTS, pivotOmo, omoNetSeries, omoCatsFromData, buildCurve, deskOverlay, tenorSeries, fxRateSeries } from "@/lib/terminal";
 import OverviewView, { type OverviewData, type OmoAuctionRow, type SecAuctionRow } from "@/components/terminal/views/OverviewView";
 import type { Kpi } from "@/components/terminal/ui";
@@ -56,7 +56,10 @@ export default async function Home() {
   const spotS = ibfx.filter((r) => r.segment === "SPOT" && r.war_rate != null)
     .map((r) => r.war_rate as number).reverse();
   const lastSpot = spotS.length ? spotS[spotS.length - 1] : null;
-  const lastRes = macro.latest?.gross_reserves_usd_bn ?? null;
+  // BB publishes remittance before reserves, so the newest month can carry remittance only: read the newest month that
+  // HAS a reserve figure and name it (was '—' beside a +0.31 chip, audit A4-04).
+  const resRow = [...macro.series].reverse().find((m) => m.gross_reserves_usd_bn != null) ?? null;
+  const lastRes = resRow?.gross_reserves_usd_bn ?? null;
 
   const kpis: Kpi[] = [
     { id: "omo", label: "OMO Net Injection", value: netNow != null ? `৳${netNow.toFixed(1)}k` : "—", unit: netNow != null ? "cr" : undefined, sub: "net of SDF · latest day", dir: "up", series: netSeries.slice(-30), tone: "accent", href: "/omo" },
@@ -70,7 +73,7 @@ export default async function Home() {
     ...(spotS.length
       ? [{ id: "fx", label: "USD / BDT", value: lastSpot != null ? lastSpot.toFixed(2) : "—", sub: "interbank spot WAR", rate: true, delta: delta(spotS), dir: "down" as const, series: spotS, href: "/fxmarket" }]
       : [{ id: "fx", label: "USD / BDT", value: lastFx != null ? lastFx.toFixed(2) : "—", sub: "auction wtd-avg", rate: true, delta: delta(fxS), dir: "down" as const, series: fxS, href: "/fx" }]),
-    { id: "res", label: "FX Reserve", value: lastRes != null ? lastRes.toFixed(2) : "—", unit: "B$", sub: "gross · BB", delta: delta(resSeries), dir: "up", series: resSeries, href: "/macro" },
+    { id: "res", label: "FX Reserve", value: lastRes != null ? lastRes.toFixed(2) : "—", unit: "B$", sub: resRow ? `gross · ${fmtMonth(resRow.month)}` : "gross · BB", delta: delta(resSeries), dir: "up", series: resSeries, href: "/macro" },
   ];
 
   // ---- corridor ----
@@ -84,8 +87,11 @@ export default async function Home() {
     date: fmtDate(t.transaction_date), inst: INST_LABEL[t.instrument] || t.instrument,
     tenor: t.tenor_label, accepted: Math.round(t.accepted_bdt_crore), rate: t.rate_pct, direction: t.direction,
   }));
+  // /api/yields/curve carries no amounts, so the amounts come from the same auction in `history` (/api/yields). Reading
+  // them off the curve left this panel permanently empty (audit A4-03, 09-Dec-2026).
   const secAuctions: SecAuctionRow[] = [...curve]
     .sort((a, b) => a.tenor_years - b.tenor_years)
+    .map((c) => history.find((h) => h.tenor_label === c.tenor_label && h.auction_date === c.auction_date) ?? c)
     .filter((r) => (r.accepted_bdt_crore ?? 0) > 0)
     .slice(0, 6)
     .map((r) => ({

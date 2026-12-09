@@ -18,6 +18,9 @@ export default async function MacroPage({ searchParams }: { searchParams: Promis
   const range = resolveRange(sp, macro.series.map((r) => r.month + "-15"), 1095);
   const rows = macro.series.filter((r) => inRange(r.month + "-15", range.from, range.to));
   const latest = macro.latest;
+  // Reserves are published after remittance: the newest month may have none yet, so reserves come from the newest month
+  // that has them, labelled with that month (audit A4-04: the KPI read '—' for Nov while Oct was stored).
+  const resRow = [...macro.series].reverse().find((m) => m.gross_reserves_usd_bn != null) ?? null;
   const prev = macro.series.length >= 2 ? macro.series[macro.series.length - 2] : null;
   const remDelta = latest?.remittance_usd_mn != null && prev?.remittance_usd_mn != null ? latest.remittance_usd_mn - prev.remittance_usd_mn : null;
   const remDeltaPct = remDelta != null && prev?.remittance_usd_mn ? (remDelta / prev.remittance_usd_mn) * 100 : null;
@@ -28,8 +31,8 @@ export default async function MacroPage({ searchParams }: { searchParams: Promis
         <DateRangeControl min={range.min} max={range.max} from={range.from} to={range.to} />
       </div>
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Gross Reserves<InfoTip term="Gross reserves" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{latest?.gross_reserves_usd_bn?.toFixed(2) ?? "—"}</span><span className="kpi-unit">B$</span></div><div className="kpi-sub">{latest ? fmtMonth(latest.month) : ""}</div></div>
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Net (BPM6)<InfoTip term="Net reserves (BPM6)" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--accent)" }}>{latest?.net_reserves_bpm6_usd_bn?.toFixed(2) ?? "—"}</span><span className="kpi-unit">B$</span></div><div className="kpi-sub">IMF basis</div></div>
+        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Gross Reserves<InfoTip term="Gross reserves" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{resRow?.gross_reserves_usd_bn?.toFixed(2) ?? "—"}</span><span className="kpi-unit">B$</span></div><div className="kpi-sub">{resRow ? fmtMonth(resRow.month) : ""}</div></div>
+        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Net (BPM6)<InfoTip term="Net reserves (BPM6)" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--accent)" }}>{resRow?.net_reserves_bpm6_usd_bn?.toFixed(2) ?? "—"}</span><span className="kpi-unit">B$</span></div><div className="kpi-sub">IMF basis{resRow ? ` · ${fmtMonth(resRow.month)}` : ""}</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">Remittance<InfoTip term="Remittance" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--s-violet)" }}>{latest?.remittance_usd_mn?.toLocaleString() ?? "—"}</span><span className="kpi-unit">M$</span></div><div className="kpi-sub">{latest ? fmtMonth(latest.month) : ""}</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">Remittance MoM</span></div><div className="kpi-val"><span className={"kpi-num " + (remDeltaPct != null ? (remDeltaPct >= 0 ? "pos" : "neg") : "")}>{remDeltaPct != null ? `${remDeltaPct >= 0 ? "+" : ""}${remDeltaPct.toFixed(1)}` : "—"}</span><span className="kpi-unit">%</span></div><div className="kpi-sub">vs {prev ? fmtMonth(prev.month) : "—"}</div></div>
       </div>
