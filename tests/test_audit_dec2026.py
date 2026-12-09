@@ -102,3 +102,49 @@ def test_freshness_is_judged_on_the_dhaka_date_not_utc():
     assert F.dhaka_today(datetime.datetime(2026, 12, 16, 17, 0)) == datetime.date(2026, 12, 16)   # 23:00 Dhaka
     meta = (ROOT / "api/routers/meta.py").read_text(encoding="utf-8")
     assert "today = dhaka_today()" in meta and "required_date(key, today, _closed, _open)" in meta
+
+
+def test_schedule_never_calls_two_opposite_signs_by_one_name():
+    # A3-02: /schedule showed 'Net' = inflow - outflow (by product) and 'Cumulative Net' = outflow - inflow (monthly) on
+    # the same page, and the note and the API docstring described net borrowing with the wrong sign. A desk reading a
+    # red '1,298' cannot know which way it points unless each column names its own direction.
+    page = (FRONT / "app/schedule/page.tsx").read_text(encoding="utf-8")
+    logic = (ROOT / "api/routers/schedule_logic.py").read_text(encoding="utf-8")
+    assert '"net": None if status == "not_published" else round(inflow - outflow, 2)' in logic        # by product: in - out
+    assert 'round(res["auction"]["total"] - res["inflow_total"], 2)' in logic                       # borrowing: out - in
+    assert ">Net Inflow</th>" in page and ">Cumulative Net Borrowing (cr)</th>" in page
+    assert ">Net</th>" not in page and ">Cumulative Net (cr)</th>" not in page
+    assert "It is inflow minus auction outflow" not in page and "net_borrowing is an inflow-minus-outflow" not in logic
+
+
+def _run_terminal(js: str):
+    import json, shutil, subprocess, pytest
+    node = shutil.which("node")
+    if not node or not (FRONT / "node_modules" / "typescript").exists():
+        pytest.skip("node + frontend/node_modules/typescript are needed to execute lib/terminal.ts")
+    src = (FRONT / "lib/terminal.ts").read_text(encoding="utf-8")
+    script = ("const ts = require('typescript');"
+              f"const out = ts.transpileModule({json.dumps(src)}, {{compilerOptions: {{module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}}}).outputText;"
+              "const m = {exports: {}}; new Function('module', 'exports', 'require', out)(m, m.exports, require); const T = m.exports;"
+              f"console.log(JSON.stringify({js}));")
+    r = subprocess.run([node, "-e", script], cwd=FRONT, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_a_tenor_with_no_print_that_old_has_no_delta_not_zero():
+    # A3-03: a tenor whose first print in the history is newer than the 1M target was compared with that first print
+    # (a real-looking change), and a tenor with no history at all with ITSELF (0 bps). Unknown must read '—'.
+    import json
+    row = lambda t, y, d: {"tenor_label": t, "tenor_years": y, "cutoff_yield_pct": 0, "auction_date": d}
+    curve = [dict(row("91D", 0.25, "2026-12-06"), cutoff_yield_pct=8.29), dict(row("20Y", 20, "2026-12-01"), cutoff_yield_pct=9.9),
+             dict(row("5Y", 5, "2026-12-08"), cutoff_yield_pct=8.75)]
+    history = [dict(row("91D", 0.25, "2026-11-01"), cutoff_yield_pct=8.0), dict(row("91D", 0.25, "2026-12-06"), cutoff_yield_pct=8.29),
+               dict(row("20Y", 20, "2026-11-20"), cutoff_yield_pct=9.7), dict(row("20Y", 20, "2026-12-01"), cutoff_yield_pct=9.9)]
+    cb = _run_terminal(f"T.buildCurve({json.dumps(curve)}, {json.dumps(history)})")
+    assert cb["tenors"] == ["91D", "5Y", "20Y"]
+    assert cb["monthAgoRef"] == [8.0, None, None]          # 20Y's first print (20-Nov) is not a month old; 5Y has none
+    assert cb["weekAgoRef"] == [8.0, None, 9.9]            # the curve on 01-Dec: 91D stood at its 01-Nov print, 20Y printed that day
+    assert cb["monthAgo"] == [8.0, 8.75, 9.9]               # the chart line stays continuous (drawn at today's value)
+    view = (FRONT / "components/terminal/views/YieldsView.tsx").read_text(encoding="utf-8")
+    assert "d.weekAgoRef?.[i] != null" in view and "d.monthAgoRef?.[i] != null" in view

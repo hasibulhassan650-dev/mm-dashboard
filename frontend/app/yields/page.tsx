@@ -101,7 +101,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
       )}
 
       <div className="grid12">
-        <YieldsView d={{ tenors: cb.tenors, today: cb.today, weekAgo: cb.weekAgo, monthAgo: cb.monthAgo, desk }} />
+        <YieldsView d={{ tenors: cb.tenors, today: cb.today, weekAgo: cb.weekAgo, monthAgo: cb.monthAgo, weekAgoRef: cb.weekAgoRef, monthAgoRef: cb.monthAgoRef, desk }} />
       </div>
 
       <div className="grid12" style={{ marginTop: "var(--gap)" }}>

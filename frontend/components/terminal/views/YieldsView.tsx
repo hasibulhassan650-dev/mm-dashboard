@@ -11,6 +11,8 @@ export interface YieldsData {
   today: number[];
   weekAgo: number[] | null;
   monthAgo: number[] | null;
+  weekAgoRef: (number | null)[] | null;
+  monthAgoRef: (number | null)[] | null;
   /** the desk's marks for auctions BB has not published yet; provisional, drawn apart from BB's curve */
   desk?: DeskOverlay | null;
 }
@@ -29,12 +31,12 @@ export default function YieldsView({ d }: { d: YieldsData }) {
 
   const rows: Row[] = d.tenors.map((t, i) => ({
     tenor: t, today: d.today[i],
-    w: d.weekAgo ? d.today[i] - d.weekAgo[i] : null,
-    m: d.monthAgo ? d.today[i] - d.monthAgo[i] : null,
+    w: d.weekAgoRef?.[i] != null ? d.today[i] - (d.weekAgoRef[i] as number) : null,
+    m: d.monthAgoRef?.[i] != null ? d.today[i] - (d.monthAgoRef[i] as number) : null,
     desk: d.desk?.marks[t] ?? null,
   }));
   const bpsCell = (v: number | null) => v == null ? <span style={{ color: "var(--fg-mute)" }}>—</span>
-    : <span className={v >= 0 ? "pos" : "neg"}>{v >= 0 ? "+" : ""}{Math.round(v * 100)}</span>;
+    : <span className={v > 0 ? "neg" : v < 0 ? "pos" : undefined}>{v > 0 ? "+" : ""}{Math.round(v * 100)}</span>;   // yield rise = red
   const cols: Col<Row>[] = [
     { key: "tenor", label: "Tenor", mono: true },
     { key: "today", label: "Yield", align: "r", mono: true, render: (r) => r.today.toFixed(2) + "%" },
@@ -63,7 +65,7 @@ export default function YieldsView({ d }: { d: YieldsData }) {
       <Panel title="Sovereign Yield Curve" sub={d.desk ? "BB cut-off yields · dashed green = with the desk's provisional marks (BB has not published those auctions yet)" : "cut-off yields · click a tenor for detail"} span={8}
         right={<SegTabs tabs={["vs 1W", "vs 1M"]} value={mode} onChange={setMode} />}>
         <LineChart labels={d.tenors} series={series} height={360} showGrid={grid}
-          onPointClick={(i) => setDrill(tenorDrill(d.tenors, d.today, d.weekAgo, d.monthAgo, i))} />
+          onPointClick={(i) => setDrill(tenorDrill(d.tenors, d.today, d.weekAgoRef, d.monthAgoRef, i))} />
       </Panel>
       <div className="stack4">
         <Panel title="Curve Metrics" span={4}><MetricList items={metrics} /></Panel>

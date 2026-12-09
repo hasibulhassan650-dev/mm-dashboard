@@ -151,7 +151,7 @@ export default async function SchedulePage({
       {!t.net_borrowing_comparable && (
         <Panel span={12}>
           <p style={{ margin: 0, fontSize: 12, color: "var(--info)" }}>
-            Net borrowing is not shown for this horizon. It is inflow minus auction outflow, and
+            Net borrowing is not shown for this horizon. It is auction outflow minus inflow, and
             BB has published auctions for only {t.auction_months_published} of {t.months} months —
             netting full inflows against partial outflows would show a surplus that is an artefact
             of the missing calendar, not a forecast. Use the <b>1Y</b> horizon, or{" "}
@@ -162,7 +162,7 @@ export default async function SchedulePage({
       )}
 
       <div className="grid12">
-        <Panel title="By Product — Inflow, Outflow and Net"
+        <Panel title="By Product — Inflow, Outflow and Net Inflow"
           sub={`${data.from} → ${data.to} · BDT crore · where each product leaves you long or short`}
           span={12} pad={false}>
           <div className="table-wrap">
@@ -173,7 +173,7 @@ export default async function SchedulePage({
                 <th className="r">Coupon In</th>
                 <th className="r">Total In</th>
                 <th className="r">Auction Out</th>
-                <th className="r">Net</th>
+                <th className="r" title="Total In minus Auction Out: ▲ you receive more than you fund">Net Inflow</th>
               </tr></thead>
               <tbody>
                 {products.map((k) => {
@@ -210,7 +210,7 @@ export default async function SchedulePage({
           <p style={{ margin: 0, padding: "8px 12px", fontSize: 11.5, color: "var(--fg-mute)",
                       borderTop: "1px solid var(--border)" }}>
             Inflow is principal redemption plus coupon; outflow is auction settlement. A negative
-            net means you fund more than you receive in that product over this window. Net is
+            net inflow means you fund more than you receive in that product over this window. Net inflow is
             withheld wherever BB&rsquo;s auction calendar does not cover the whole window —
             netting a real inflow against an absent outflow would read as a surplus.
           </p>
@@ -237,7 +237,7 @@ export default async function SchedulePage({
                   <th colSpan={products.length + 1} className="r">Coupon (cr)</th>
                   <th rowSpan={2} className="r">Inflow (cr)</th>
                   <th colSpan={2} className="r">Auction Settlement (cr)</th>
-                  <th rowSpan={2} className="r">Cumulative Net (cr)</th>
+                  <th rowSpan={2} className="r" title="Running sum of auction settlement minus inflow: positive (red) means you have funded more than you received">Cumulative Net Borrowing (cr)</th>
                 </tr>
                 <tr>
                   {products.map((p) => <th key={`r${p}`} className="r">{LABEL[p]}</th>)}

@@ -7,10 +7,17 @@ import { useTheme } from "@/components/terminal/ThemeProvider";
 interface Drill { title: string; sub?: string; rows: DrillRow[]; footer?: React.ReactNode }
 
 /** Build a tenor drill-down from aligned today/weekAgo/monthAgo arrays. */
-export function tenorDrill(tenors: string[], today: number[], weekAgo: number[] | null, monthAgo: number[] | null, i: number): Drill {
+// A rise in a yield is red (costlier funding), as on the ticker and the KPI cards (audit A5-13: this drill-down had it green).
+const refRow = (k: string, now: number, ref: number | null): DrillRow => {
+  if (ref == null) return { k, v: <span style={{ color: "var(--fg-mute)" }}>— no print that old</span> };
+  const bp = Math.round((now - ref) * 100);
+  return { k, v: <span className="mono">{ref.toFixed(3)}% <span className={bp > 0 ? "neg" : bp < 0 ? "pos" : undefined}>({bp > 0 ? "+" : ""}{bp}bps)</span></span> };
+};
+
+export function tenorDrill(tenors: string[], today: number[], weekAgo: (number | null)[] | null, monthAgo: (number | null)[] | null, i: number): Drill {
   const rows: DrillRow[] = [{ k: "Cut-off yield (today)", v: <span className="mono">{today[i].toFixed(3)}%</span> }];
-  if (weekAgo) { const dlt = today[i] - weekAgo[i]; rows.push({ k: "1 week ago", v: <span className="mono">{weekAgo[i].toFixed(3)}% <span className={dlt >= 0 ? "pos" : "neg"}>({dlt >= 0 ? "+" : ""}{Math.round(dlt * 100)}bps)</span></span> }); }
-  if (monthAgo) { const dlt = today[i] - monthAgo[i]; rows.push({ k: "1 month ago", v: <span className="mono">{monthAgo[i].toFixed(3)}% <span className={dlt >= 0 ? "pos" : "neg"}>({dlt >= 0 ? "+" : ""}{Math.round(dlt * 100)}bps)</span></span> }); }
+  if (weekAgo) rows.push(refRow("1 week ago", today[i], weekAgo[i]));
+  if (monthAgo) rows.push(refRow("1 month ago", today[i], monthAgo[i]));
   return { title: `${tenors[i]} tenor`, sub: "sovereign cut-off yield", rows, footer: "Open the Yields page → Auction Explorer for this tenor's full history." };
 }
 
@@ -31,6 +38,8 @@ export interface OverviewData {
   today: number[];
   weekAgo: number[] | null;
   monthAgo: number[] | null;
+  weekAgoRef: (number | null)[] | null;
+  monthAgoRef: (number | null)[] | null;
   desk?: import("@/lib/terminal").DeskOverlay | null;
   omoSeries: Record<string, number | string>[];
   omoCats: StackCat[];
@@ -72,7 +81,7 @@ export default function OverviewView({ d }: { d: OverviewData }) {
         <Panel title="Yield Curve" sub="cut-off yields · click a tenor for detail" span={7}
           right={<SegTabs tabs={["vs 1W", "vs 1M"]} value={curveMode} onChange={setCurveMode} />}>
           <LineChart labels={d.tenors} series={series} height={300} showGrid={grid}
-            onPointClick={(i) => setDrill(tenorDrill(d.tenors, d.today, d.weekAgo, d.monthAgo, i))} />
+            onPointClick={(i) => setDrill(tenorDrill(d.tenors, d.today, d.weekAgoRef, d.monthAgoRef, i))} />
         </Panel>
         <Panel title="Policy Rate Corridor" sub="Interest-rate corridor & call rate" span={5}>
           {d.corridor ? <CorridorViz c={d.corridor} /> : <div style={{ color: "var(--fg-mute)", padding: 24 }}>Corridor data unavailable.</div>}

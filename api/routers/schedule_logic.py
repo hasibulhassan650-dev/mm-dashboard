@@ -206,7 +206,8 @@ def _by_product(raw: Dict[str, Dict[str, float]], status: str) -> Dict[str, dict
 def summarise(months: List[dict]) -> dict:
     """Add up a run of months, keeping the product split intact.
 
-    net_borrowing is an inflow-minus-outflow figure, so over any span reaching
+    net_borrowing is auction outflow minus inflow (positive = the desk funds more than it receives; the by-product
+    'net' is the opposite sign, inflow minus outflow, and is labelled 'Net Inflow'), so over any span reaching
     past BB's auction calendar it nets full inflows against partial outflows.
     Summed over 20 years that reads as a trillion-crore surplus purely because
     only three months of auctions are published. The arithmetic is still

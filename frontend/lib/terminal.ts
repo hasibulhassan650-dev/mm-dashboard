@@ -114,8 +114,13 @@ export function deskOverlay(tenors: string[], today: number[], prov: Provisional
 export interface CurveBuild {
   tenors: string[];
   today: number[];
+  /** Comparison LINES for the chart (a tenor with no older print is drawn at today's value so the line is continuous). */
   weekAgo: number[] | null;
   monthAgo: number[] | null;
+  /** The real reference prints behind those lines: null where no print of that tenor is that old. Deltas read THESE,
+   *  so 'no history' shows as '—', never as '0 bps' (audit A3-03). */
+  weekAgoRef: (number | null)[] | null;
+  monthAgoRef: (number | null)[] | null;
   latestDate: string;
 }
 
@@ -128,24 +133,21 @@ export function buildCurve(curve: YieldRow[], history: YieldRow[]): CurveBuild {
 
   const target = (days: number) => { const d = new Date(latestDate); d.setDate(d.getDate() - days); return d.getTime(); };
 
-  // The curve as it stood on/before `whenMs`: the most-recent auction per tenor
-  // at or before the target date. Falls back to the earliest available auction
-  // (tenor too new), then to today's value (tenor has no history at all) so the
-  // comparison line ALWAYS renders rather than silently disappearing.
-  const pickAsOf = (tenor: string, whenMs: number, todayVal: number): number => {
-    const rows = history
-      .filter((h) => h.tenor_label === tenor)
+  // The curve as it stood on/before `whenMs`: the most-recent auction per tenor at or before the target date (a tenor
+  // not auctioned since then really did stand at its older print). Null when the tenor has no print that old: the
+  // earlier fallbacks (its earliest print, or today's value) showed 'no history' as a real change or as 0 bps.
+  const pickAsOf = (tenor: string, whenMs: number): number | null => {
+    const onOrBefore = history
+      .filter((h) => h.tenor_label === tenor && new Date(h.auction_date).getTime() <= whenMs)
       .sort((a, b) => a.auction_date.localeCompare(b.auction_date));
-    if (!rows.length) return todayVal;
-    const onOrBefore = rows.filter((r) => new Date(r.auction_date).getTime() <= whenMs);
-    if (onOrBefore.length) return onOrBefore[onOrBefore.length - 1].cutoff_yield_pct;
-    return rows[0].cutoff_yield_pct;
+    return onOrBefore.length ? onOrBefore[onOrBefore.length - 1].cutoff_yield_pct : null;
   };
 
   const hasHistory = history.length > 0;
-  const weekAgo = hasHistory ? tenors.map((t, i) => pickAsOf(t, target(7), today[i])) : null;
-  const monthAgo = hasHistory ? tenors.map((t, i) => pickAsOf(t, target(30), today[i])) : null;
-  return { tenors, today, latestDate, weekAgo, monthAgo };
+  const weekAgoRef = hasHistory ? tenors.map((t) => pickAsOf(t, target(7))) : null;
+  const monthAgoRef = hasHistory ? tenors.map((t) => pickAsOf(t, target(30))) : null;
+  const line = (ref: (number | null)[] | null) => ref ? ref.map((v, i) => v ?? today[i]) : null;
+  return { tenors, today, latestDate, weekAgo: line(weekAgoRef), monthAgo: line(monthAgoRef), weekAgoRef, monthAgoRef };
 }
 
 /** Per-tenor historical yield series (most recent N), for KPI sparklines. */

@@ -102,7 +102,7 @@ export default async function Home() {
     }));
 
   const data: OverviewData = {
-    kpis, tenors: cb.tenors, today: cb.today, weekAgo: cb.weekAgo, monthAgo: cb.monthAgo, desk,
+    kpis, tenors: cb.tenors, today: cb.today, weekAgo: cb.weekAgo, monthAgo: cb.monthAgo, weekAgoRef: cb.weekAgoRef, monthAgoRef: cb.monthAgoRef, desk,
     omoSeries, omoCats, corridor, omoAuctions, secAuctions,
   };
   return (
