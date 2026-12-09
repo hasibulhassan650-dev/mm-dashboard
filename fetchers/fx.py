@@ -93,7 +93,6 @@ def fetch_fx_auctions() -> List[Dict]:
     """Load the BB FX auction result page and return all rows."""
     try:
         import undetected_chromedriver as uc
-        from selenium.webdriver.common.by import By
     except ImportError as e:
         log.warning("undetected-chromedriver not available: %s", e)
         return []
@@ -107,22 +106,29 @@ def fetch_fx_auctions() -> List[Dict]:
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     add_chrome_proxy(options)
-    from fetchers.bb_session import quiet_chrome
+    from fetchers.bb_session import quiet_chrome, cdp_has
     quiet_chrome(options)
 
+    # A failure RAISES so the step is recorded as failed. It used to log and return [], and
+    # weekly_fetch then wrote "FX OK | fetched 0" and an 'ok' ledger row while every read failed
+    # (08-Dec-2026, BB's pages breaking WebDriver's in-page find - see bb_session.cdp_has).
     driver = None
     try:
         driver = uc.Chrome(options=options, version_main=_chrome_major_version())
         driver.get(_URL)
 
-        # Wait for bot challenge to clear and table to appear
+        # Wait for bot challenge to clear and table to appear (looked up through DevTools)
+        last_err = None
         for _ in range(20):
             time.sleep(3)
-            if driver.find_elements(By.TAG_NAME, "table"):
-                break
+            try:
+                if cdp_has(driver, "table"):
+                    break
+            except Exception as exc:          # mid-navigation: the document is being replaced
+                last_err = exc
         else:
-            log.warning("FX: page never loaded table")
-            return []
+            raise RuntimeError("BB's FX auction page never showed its table in 60 s"
+                               + (f" (last page read error: {last_err})" if last_err else ""))
 
         rows = parse_fx_table(driver.page_source)
         log.info("FX: parsed %d rows", len(rows))
@@ -130,7 +136,7 @@ def fetch_fx_auctions() -> List[Dict]:
 
     except Exception as exc:
         log.error("FX fetch error: %s", exc)
-        return []
+        raise
     finally:
         if driver:
             try:

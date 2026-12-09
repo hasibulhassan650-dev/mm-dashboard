@@ -166,6 +166,68 @@ def reset_f5_breaker() -> None:
     _F5_EXHAUSTED = 0
 
 
+# ── Reading the page through DevTools, not through the page's own JavaScript ──
+# From 08-Dec-2026 (between 14:36 and 15:33 Dhaka) every capture died in its wait with WebDriver's
+# "invalid argument: Unsupported locator strategy: null" - on the PC (Chrome 158.0.8127.108) AND on
+# GitHub's runner, whose run an hour earlier on the SAME image and Chrome 158.0.8127.88 had worked. So
+# BB's pages changed, not Chrome or this code, and call money, OMO, treasury, reference rates, reserves
+# and remittance went unread on both machines. WebDriver's find/execute/cookie commands run JavaScript
+# INSIDE the page; a page that overrides built-ins (JSON.stringify, Object.prototype.hasOwnProperty)
+# breaks every one of them - reproduced offline. The DevTools protocol asks the browser itself for the
+# DOM, the cookies and the user agent, so nothing the page does can break it. Each helper falls back to
+# the WebDriver command only when DevTools itself fails (tests/test_f5_capture_cdp.py).
+
+def cdp_has(driver, selector: str) -> bool:
+    """True when `selector` matches an element. Reads the document afresh on every call: the F5
+    challenge reloads the page, and a reload invalidates every node id taken before it."""
+    root = driver.execute_cdp_cmd("DOM.getDocument", {"depth": 0})["root"]["nodeId"]
+    found = driver.execute_cdp_cmd("DOM.querySelector", {"nodeId": root, "selector": selector})
+    return bool(found.get("nodeId"))
+
+
+def cdp_cookies(driver, url: str) -> dict:
+    """The cookies the browser would send to `url` (the scope WebDriver's get_cookies() has on that page)."""
+    try:
+        got = driver.execute_cdp_cmd("Network.getCookies", {"urls": [url]})["cookies"]
+    except Exception as exc:
+        log.warning("DevTools cookie read failed (%s); falling back to WebDriver's", exc)
+        got = driver.get_cookies()
+    return {c["name"]: c["value"] for c in got}
+
+
+def cdp_user_agent(driver) -> str:
+    """navigator.userAgent as the page sees it - it carries undetected_chromedriver's headless override,
+    and the curl_cffi replay must present the same agent the cookies were issued to."""
+    try:
+        r = driver.execute_cdp_cmd("Runtime.evaluate",
+                                   {"expression": "navigator.userAgent", "returnByValue": True})
+        ua = (r.get("result") or {}).get("value")
+        if isinstance(ua, str) and ua:
+            return ua
+    except Exception as exc:
+        log.warning("DevTools user-agent read failed (%s)", exc)
+    try:
+        return driver.execute_cdp_cmd("Browser.getVersion", {})["userAgent"].replace("HeadlessChrome", "Chrome")
+    except Exception:
+        return driver.execute_script("return navigator.userAgent")
+
+
+def _page_ready(driver, selector: str, errors: list) -> bool:
+    """The wait condition: the selector is on the page, or BB says it is down. A DevTools error
+    mid-navigation (the document is being replaced) is remembered for the log and polled again."""
+    from fetchers.bb_health import looks_like_maintenance
+    try:
+        if cdp_has(driver, selector):
+            return True
+    except Exception as exc:
+        errors[:] = [exc]
+    try:
+        return looks_like_maintenance(driver.page_source or "")
+    except Exception as exc:
+        errors[:] = [exc]
+        return False
+
+
 def get_f5_cookies(url: str, wait_selector: str = "table",
                    attempts: int = 3) -> tuple[dict, str]:
     """
@@ -180,7 +242,6 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
     """
     import time
     import undetected_chromedriver as uc
-    from selenium.webdriver.common.by import By
     from selenium.webdriver.support.ui import WebDriverWait
 
     from fetchers.bb_health import BBMaintenance, looks_like_maintenance
@@ -209,29 +270,31 @@ def get_f5_cookies(url: str, wait_selector: str = "table",
         quiet_chrome(options)
 
         driver = None
+        wait_errors: list = []
         try:
             driver = uc.Chrome(options=options, version_main=get_chrome_version())
             driver.get(url)
             # Wait for the table OR for BB to say it is down, whichever comes
             # first. Waiting only for the table meant a maintenance page —
             # fully loaded in the first second — was waited on for ninety.
+            # Looked up through DevTools, never WebDriver's in-page find (see cdp_has).
             WebDriverWait(driver, wait_s).until(
-                lambda d: d.find_elements(By.CSS_SELECTOR, wait_selector)
-                or looks_like_maintenance(d.page_source)
+                lambda d: _page_ready(d, wait_selector, wait_errors)
             )
             if looks_like_maintenance(getattr(driver, "page_source", "")):
                 raise BBMaintenance(f"BB's website is serving its maintenance page at {url}")
             time.sleep(5)
-            cookies = {c["name"]: c["value"] for c in driver.get_cookies()}
-            ua = driver.execute_script("return navigator.userAgent")
+            cookies = cdp_cookies(driver, url)
+            ua = cdp_user_agent(driver)
             log.info("F5 cookies captured for %s (%d cookies)", url, len(cookies))
             return cookies, ua
         except BBMaintenance:
             raise                       # BB said it is down: no retry, no breaker count
         except Exception as exc:
             last_exc = exc
-            log.warning("F5 cookie capture attempt %d/%d failed for %s: %s",
-                        i + 1, attempts, url, exc)
+            log.warning("F5 cookie capture attempt %d/%d failed for %s: %s%s",
+                        i + 1, attempts, url, exc,
+                        f" (last page read error: {wait_errors[0]})" if wait_errors else "")
         finally:
             if driver is not None:
                 try:
