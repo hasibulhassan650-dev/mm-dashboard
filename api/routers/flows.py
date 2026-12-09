@@ -21,7 +21,10 @@ def get_flows(months: int = Query(6, ge=1, le=120)):   # 120: 'Export all (full 
                    total_inflow_bdt_mill, auction_outflow_planned_mill,
                    auction_outflow_confirmed_mill, net_borrowing_bdt_mill,
                    coupon_payment_count, data_complete,
-                   inflow_security_count
+                   inflow_security_count,
+                   -- the rest of total_inflow (sukuk, buyback) and the outflow net_borrowing actually uses: without
+                   -- them maturity + coupon != inflow on the page (audit A3-07)
+                   buyback_inflow_bdt_mill, sukuk_inflow_bdt_mill, auction_outflow_best_mill
             FROM daily_net_flow
             WHERE flow_date BETWEEN :since AND :ahead
             ORDER BY flow_date

@@ -970,6 +970,7 @@ export interface FlowRow {
   total_inflow_bdt_mill: number; auction_outflow_planned_mill: number;
   auction_outflow_confirmed_mill: number; net_borrowing_bdt_mill: number;
   coupon_payment_count: number; inflow_security_count: number; data_complete: boolean;
+  buyback_inflow_bdt_mill?: number | null; sukuk_inflow_bdt_mill?: number | null; auction_outflow_best_mill?: number | null;
 }
 
 /** An OMO tranche maturing. `direction` is the ORIGINAL operation;

@@ -236,3 +236,18 @@ class TestInterbankFxPrintedOnAClosedDay:
         s = self._setup(target_taken=True)
         rep = self_heal(s); s.commit()
         assert not rep["repaired"].get("interbank-fx-date")
+
+
+def test_cash_flows_columns_add_up_and_read_in_crore():
+    # A3-07 / A5-14: the table's Maturity + Coupon != Inflow on 23/29/30-Dec (sukuk and buyback cash had no column, the
+    # API did not even send them); KPIs read '20.0k mn' (thousand million) on a site that reads crore; 'Net' sat under an
+    # Inflow/Outflow pair with the government's sign. Every part of total_inflow is served and shown, in crore, by side.
+    agg = (ROOT / "engines/aggregation.py").read_text(encoding="utf-8")
+    assert "total_inflow     = coupon_inflow + principal_inflow + buyback_inflow + sukuk_inflow" in agg
+    flows = (ROOT / "api/routers/flows.py").read_text(encoding="utf-8")
+    for col in ("buyback_inflow_bdt_mill", "sukuk_inflow_bdt_mill", "auction_outflow_best_mill"):
+        assert col in flows.split("def get_flows", 1)[1].split("def ", 1)[0], col
+    page = (FRONT / "app/cashflows/page.tsx").read_text(encoding="utf-8")
+    assert "{cr(otherIn(r))}" in page and "Sukuk + Buyback (cr)" in page
+    assert "k</span><span className=\"kpi-unit\">mn" not in page and "(mn)</th>" not in page
+    assert "Net Govt Borrowing" in page and ">Net (mn)<" not in page
