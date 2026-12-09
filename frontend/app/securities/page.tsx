@@ -22,14 +22,18 @@ export default async function SecuritiesPage() {
       </Unavailable>
     );
   }
-  const missingOut = securities.filter((s) => s.outstanding_bdt_mill == null).length;
-  const tbonds = securities.filter((s) => s.security_type === "T_BOND");
-  const tbills = securities.filter((s) => s.security_type === "T_BILL");
-  const frtb = securities.filter((s) => s.security_type === "FRTB");
-  const totalOut = securities.reduce((s, r) => s + (r.outstanding_bdt_mill ?? 0), 0);
   const today = todayDhaka();
+  // The API lists every security ever stored, matured ones included. A matured security has been repaid: counting it
+  // overstated 'Total Outstanding' by ~315k cr and the active counts by 116 (audit A3-01, 09-Dec-2026).
+  const live = securities.filter((s) => s.maturity_date >= today);
+  const matured = securities.length - live.length;
+  const missingOut = live.filter((s) => s.outstanding_bdt_mill == null).length;
+  const tbonds = live.filter((s) => s.security_type === "T_BOND");
+  const tbills = live.filter((s) => s.security_type === "T_BILL");
+  const frtb = live.filter((s) => s.security_type === "FRTB");
+  const totalOut = live.reduce((s, r) => s + (r.outstanding_bdt_mill ?? 0), 0);
   const cutoff90 = new Date(new Date(today + "T00:00:00Z").getTime() + 90 * 86400000).toISOString().slice(0, 10);
-  const maturing90 = securities.filter((s) => s.maturity_date >= today && s.maturity_date <= cutoff90);
+  const maturing90 = live.filter((s) => s.maturity_date >= today && s.maturity_date <= cutoff90);
 
   const groups = [
     { label: "Treasury Bonds (T-Bond)", items: tbonds, file: "tbond_securities" },
@@ -42,7 +46,7 @@ export default async function SecuritiesPage() {
       <div style={{ marginBottom: "var(--gap)" }}><Freshness updated={fresh.securities} /></div>
 
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Total Outstanding</span></div><div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{(totalOut / 10000).toFixed(0)}k</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">face value{missingOut > 0 ? ` · ${missingOut} with no amount stated` : ""}</div></div>
+        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Total Outstanding</span></div><div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{(totalOut / 10000).toFixed(0)}k</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">face value, not yet matured{missingOut > 0 ? ` · ${missingOut} with no amount stated` : ""}{matured > 0 ? ` · ${matured} matured excluded` : ""}</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">T-Bonds</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{tbonds.length}</span></div><div className="kpi-sub">active</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">T-Bills</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--accent)" }}>{tbills.length}</span></div><div className="kpi-sub">active</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">Maturing (90d)</span></div><div className="kpi-val"><span className="kpi-num neg">{maturing90.length}</span></div><div className="kpi-sub">soon</div></div>
@@ -60,7 +64,7 @@ export default async function SecuritiesPage() {
                     <tr key={s.isin}>
                       <td className="mono">{s.isin}</td>
                       <td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{s.security_name_norm}</td>
-                      <td className="r mono">{s.coupon_rate_pct?.toFixed(2) ?? "—"}%</td>
+                      <td className="r mono">{s.coupon_rate_pct != null ? `${s.coupon_rate_pct.toFixed(2)}%` : s.security_type === "T_BILL" ? "discount" : "—"}</td>
                       <td style={{ fontSize: 11 }}>{fmtDate(s.issue_date)}</td>
                       <td style={{ fontSize: 11, color: s.maturity_date <= cutoff90 ? "var(--warn)" : undefined }}>{fmtDate(s.maturity_date)}</td>
                       <td className="r mono">{s.outstanding_bdt_mill?.toLocaleString() ?? "—"}</td>

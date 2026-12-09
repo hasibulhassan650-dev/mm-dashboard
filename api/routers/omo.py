@@ -59,10 +59,17 @@ def get_outstanding(days: int = Query(90, ge=7, le=365)):
 
         txns = [dict(r._mapping) for r in rows]
 
+        # The series ends on the last day BB published (omo_logic's as_of rule), not today: a day whose deals are not
+        # yet known would show tranches maturing out and nothing rolled in - SLF/SDF 0.0k beside a panel reading 622/2,600
+        # on the same page (audit A2-01, 09-Dec-2026).
+        dealt = [datetime.date.fromisoformat(t["transaction_date"]) if isinstance(t["transaction_date"], str)
+                 else t["transaction_date"] for t in txns]
+        end = min(today, max(dealt)) if dealt else today
+
         # Build daily series
         result = []
         d = since
-        while d <= today:
+        while d <= end:
             by_instr: dict = {}
             for t in txns:
                 txn_date = t["transaction_date"]
