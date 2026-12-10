@@ -23,14 +23,30 @@ export function minusDays(dateStr: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** `forwardFrom` is for a FORWARD schedule (the cash-flow ladder): its newest date is the last scheduled payment years
+ *  ahead, so counting presets back from it made '1M' show Mar-Apr 2027 on 09-Dec-2026 (audit A1-13). With it, a preset
+ *  runs FORWARD from that day (today), and the default window is the last 30 days plus everything scheduled after. */
 export function resolveRange(
   sp: { from?: string; to?: string; range?: string },
   dates: (string | null | undefined)[],
   defaultDays = 90,
+  forwardFrom?: string,
 ): { from: string; to: string; min: string; max: string } {
   const clean = dates.filter(Boolean).map((d) => (d as string).slice(0, 10)).sort();
   const min = clean[0] ?? "2007-01-01";
   const max = clean[clean.length - 1] ?? todayDhaka();
+  if (forwardFrom && !sp.from && !sp.to) {
+    const fwd = sp.range ? RANGE_PRESETS.find((p) => p.label === sp.range) : undefined;
+    const start = forwardFrom < min ? min : forwardFrom > max ? max : forwardFrom;
+    if (fwd && fwd.days !== "all") {
+      const end = minusDays(start, -fwd.days);
+      return { from: start, to: end > max ? max : end, min, max };
+    }
+    if (!fwd) {
+      const back = minusDays(start, 30);
+      return { from: back < min ? min : back, to: max, min, max };
+    }
+  }
   let to = sp.to ? sp.to.slice(0, 10) : max;
   if (to > max) to = max;
   if (to < min) to = max;

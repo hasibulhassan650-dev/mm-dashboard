@@ -33,7 +33,15 @@ export default async function AuctionDataPage({
     api.auctionSheet({ from, to, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }), api.freshness(),
   ]);
   const pages = Math.max(1, Math.ceil(sheet.count / PAGE_SIZE));
-  const href = (p: number) => `/auction-data?from=${from}&to=${to}&page=${p}`;
+  // Page links carry only the dates the reader chose: writing the DEFAULT window (to = today) into every link pinned
+  // a bookmarked page to that day (audit A1-13).
+  const href = (p: number) => {
+    const q = new URLSearchParams();
+    if (sp.from) q.set("from", sp.from);
+    if (sp.to) q.set("to", sp.to);
+    q.set("page", String(p));
+    return `/auction-data?${q.toString()}`;
+  };
 
   if (!sheet.count) {
     return (

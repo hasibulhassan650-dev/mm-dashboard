@@ -73,3 +73,27 @@ def test_only_pages_with_their_own_window_opt_out_of_rolling():
     """Forward calendars and forecasts compute their own window; every other range page must roll."""
     opted = sorted(p.parent.name for p in (FRONT / "app").glob("*/page.tsx") if "rolling={false}" in p.read_text(encoding="utf-8"))
     assert opted == ["auction-data", "auctions", "forecast"]
+
+
+def test_a_forward_schedule_counts_its_presets_from_today_not_from_its_last_payment():
+    # A1-13 (09-Dec-2026): the cash-flow ladder runs to 2027-04-08, so '1M' counted back from there and showed
+    # Mar-Apr 2027. With forwardFrom=today a preset is the next N days, and the default keeps the last month in view.
+    sched = ["2025-12-01", "2026-12-09", "2027-01-15", "2027-04-08"]
+    one_m, three_m, default, allr, picked = _run(
+        f"[D.resolveRange({{range: '1M'}}, {json.dumps(sched)}, 180, '2026-12-09'),"
+        f" D.resolveRange({{range: '3M'}}, {json.dumps(sched)}, 180, '2026-12-09'),"
+        f" D.resolveRange({{}}, {json.dumps(sched)}, 180, '2026-12-09'),"
+        f" D.resolveRange({{range: 'All'}}, {json.dumps(sched)}, 180, '2026-12-09'),"
+        f" D.resolveRange({{from: '2026-01-01', to: '2026-02-01'}}, {json.dumps(sched)}, 180, '2026-12-09')]")
+    assert (one_m["from"], one_m["to"]) == ("2026-12-09", "2027-01-08")
+    assert (three_m["from"], three_m["to"]) == ("2026-12-09", "2027-03-09")
+    assert (default["from"], default["to"]) == ("2026-11-09", "2027-04-08")
+    assert (allr["from"], allr["to"]) == ("2025-12-01", "2027-04-08")
+    assert (picked["from"], picked["to"]) == ("2026-01-01", "2026-02-01")       # a reader's own window is kept
+
+
+def test_auction_data_page_links_carry_only_the_readers_dates():
+    # A1-13: every pagination link wrote the DEFAULT window (to = today), pinning a bookmarked page to that day.
+    src = (FRONT / "app" / "auction-data" / "page.tsx").read_text(encoding="utf-8")
+    assert "`/auction-data?from=${from}&to=${to}&page=${p}`" not in src
+    assert "if (sp.to) q.set(\"to\", sp.to);" in src

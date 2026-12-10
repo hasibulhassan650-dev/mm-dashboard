@@ -15,7 +15,7 @@ import { tracker } from "@/lib/safe";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
-export default async function CashFlowsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+export default async function CashFlowsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; range?: string }> }) {
   const sp = await searchParams;
   const t = tracker();
   const [flows, fresh] = await Promise.all([t.soft("cash flows", api.flows(24), []), api.freshness()]);
@@ -28,7 +28,7 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
       </Unavailable>
     );
   }
-  const range = resolveRange(sp, flows.map((r) => r.flow_date), 180);
+  const range = resolveRange(sp, flows.map((r) => r.flow_date), 180, todayDhaka());   // forward schedule: presets run from today
   const rangeFlows = flows.filter((r) => inRange(r.flow_date, range.from, range.to));
   const today = todayDhaka();
   const todayRow = [...flows].reverse().find((r) => r.flow_date <= today) ?? flows[flows.length - 1];
