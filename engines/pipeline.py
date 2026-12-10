@@ -717,7 +717,11 @@ def upsert_primary_yield(session, row: dict):
                 setattr(existing, dest, v)
         if row.get("is_reissue"):
             existing.is_reissue = True
-        existing.ingested_utc       = now
+        # Stamp only a real change (is_modified compares values): re-stamping every hourly re-read made 'Updated'
+        # and 'new row ... ago' read 'just now' while the newest result was days old (audit A1-06). The generic
+        # upsert (_write_isolated's write) already works this way.
+        if session.is_modified(existing):
+            existing.ingested_utc   = now
     else:
         session.add(PrimaryYieldSnapshot(
             snapshot_date      = row["snapshot_date"],
@@ -769,7 +773,8 @@ def _upsert_mtm_snapshot(session, row: dict):
         existing.remaining_maturity_unit = row.get("remaining_maturity_unit")
         existing.last_coupon_date        = row.get("last_coupon_date")
         existing.next_coupon_date        = row.get("next_coupon_date")
-        existing.ingested_utc            = now
+        if session.is_modified(existing):          # a re-read that changed nothing is not new data (audit A1-06)
+            existing.ingested_utc        = now
     else:
         session.add(MtmSnapshot(
             isin                    = isin,

@@ -311,3 +311,25 @@ def test_the_calendar_waiting_line_does_not_deny_a_published_list():
     src = (ROOT / "validate.py").read_text(encoding="utf-8")
     block = src.split("holiday_calendar reaches only", 1)[0].rsplit("elif ahead < 45:", 1)[1]
     assert "status = 'YEARLY_LIST'" in block and "has not posted it yet" in block
+
+
+def test_a_reread_that_changes_nothing_does_not_restamp_the_row():
+    # A1-06: the yield upsert re-stamped ingested_utc on every hourly re-read, so 'Updated' / 'new row ... ago' read
+    # 'just now' while the newest auction result was days old. Only a real change may move the stamp.
+    import time, db as dbmod
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from db import PrimaryYieldSnapshot
+    from engines.pipeline import upsert_primary_yield
+    eng = create_engine("sqlite:///:memory:"); dbmod.Base.metadata.create_all(eng); s = sessionmaker(bind=eng)()
+    D = datetime.date
+    row = dict(snapshot_date=D(2026, 12, 8), auction_date=D(2026, 12, 7), issue_date=D(2026, 12, 8), tenor_label="91D",
+               tenor_years=0.25, security_type="T_BILL", cutoff_yield_pct=8.2889, offered_bdt_crore=8647.89,
+               accepted_bdt_crore=3000.0)
+    upsert_primary_yield(s, dict(row)); s.commit()
+    first = s.query(PrimaryYieldSnapshot).one().ingested_utc
+    time.sleep(0.01)
+    upsert_primary_yield(s, dict(row)); s.commit()
+    assert s.query(PrimaryYieldSnapshot).one().ingested_utc == first, "an unchanged re-read moved the stamp"
+    upsert_primary_yield(s, dict(row, accepted_bdt_crore=3500.0)); s.commit()
+    assert s.query(PrimaryYieldSnapshot).one().ingested_utc > first, "a real change must move the stamp"
