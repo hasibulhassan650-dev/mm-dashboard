@@ -288,7 +288,7 @@ export function ComboChart({ data, height = 300, onPointClick }: { data: ComboRo
                   <text x={bx + 10} y={m.t + 36} className="chart-tip-label">WAR</text>
                   <text x={bx + bwd - 10} y={m.t + 36} textAnchor="end" className="chart-tip-val">{data[hover].war.toFixed(2)}%</text>
                   <text x={bx + 10} y={m.t + 52} className="chart-tip-label">Volume</text>
-                  <text x={bx + bwd - 10} y={m.t + 52} textAnchor="end" className="chart-tip-val">৳{Math.round(data[hover].vol).toLocaleString()} cr</text>
+                  <text x={bx + bwd - 10} y={m.t + 52} textAnchor="end" className="chart-tip-val">৳{Math.round(data[hover].vol).toLocaleString("en-US")} cr</text>
                 </g>
               );
             })()}

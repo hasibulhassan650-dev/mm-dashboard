@@ -11,7 +11,7 @@ import type { OmoInjection, OmoTxnRow } from "@/lib/api";
 const FACILITIES = new Set(["IBLF", "MLS"]);
 const NAME: Record<string, string> = { IBLF: "IBLF — Islamic Banks Liquidity Facility", MLS: "MLS — Mudaraba Liquidity Support" };
 const fmt = (v: number | null | undefined, d = 0) =>
-  v == null ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 export default function IslamicFacilities({ inj, txns }: { inj: OmoInjection | null; txns: OmoTxnRow[] }) {
   const rows = (inj?.instruments ?? []).filter((r) => FACILITIES.has(r.instrument));

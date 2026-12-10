@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, Legend,
 } from "recharts";
 import { InterbankRepoRow } from "@/lib/api";
-import { fmtDateShort } from "@/lib/format";
+import { fmtDateShort, fmtPct } from "@/lib/format";
 
 /** Secured (repo) against unsecured (overnight call), with repo turnover behind
  *  them. The gap between the two lines is the point of the chart. */
@@ -24,7 +24,7 @@ function RepoTip({ active, payload, label }: TipProps) {
       <div style={{ color: "var(--fg)", marginBottom: 6, fontWeight: 600 }}>{label}</div>
       {payload.map((p, i) => (
         <div key={i} style={{ color: p.color, fontFamily: "monospace" }}>
-          {p.name}: {p.name.includes("Turnover") ? `৳${Math.round(p.value).toLocaleString()}cr` : `${p.value?.toFixed(2)}%`}
+          {p.name}: {p.name.includes("Turnover") ? `৳${Math.round(p.value).toLocaleString("en-US")}cr` : fmtPct(p.value)}
         </div>
       ))}
     </div>

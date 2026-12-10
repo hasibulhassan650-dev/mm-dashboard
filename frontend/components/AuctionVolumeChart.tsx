@@ -77,7 +77,7 @@ export default function AuctionVolumeChart({ auctions, products }: {
                           borderRadius: 8, fontSize: 11.5, color: "var(--fg)" }}
           formatter={(v, name) => name === "Cut-off"
             ? [`${Number(v).toFixed(4)}%`, "Cut-off (wtd)"]
-            : [`${Number(v).toLocaleString()} cr`, String(name)]}
+            : [`${Number(v).toLocaleString("en-US")} cr`, String(name)]}
         />
         <Legend wrapperStyle={{ fontSize: 11 }} />
         {shown.map((p) => (

@@ -97,7 +97,7 @@ export default async function ExportPage({
                   </b>
                 </span>
                 <span style={{ color: "var(--fg-mute)" }}>
-                  {c.rows == null ? "" : `${c.rows.toLocaleString()} source rows`}
+                  {c.rows == null ? "" : `${c.rows.toLocaleString("en-US")} source rows`}
                 </span>
                 <span style={{ color: "var(--fg-mute)" }}>{e.unit}</span>
               </div>

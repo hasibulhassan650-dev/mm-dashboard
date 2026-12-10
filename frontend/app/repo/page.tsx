@@ -73,12 +73,12 @@ export default async function RepoPage({ searchParams }: { searchParams: Promise
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Turnover</span></div>
-          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{latest?.amount_crore != null ? Math.round(latest.amount_crore).toLocaleString() : "—"}</span><span className="kpi-unit">cr</span></div>
+          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{latest?.amount_crore != null ? Math.round(latest.amount_crore).toLocaleString("en-US") : "—"}</span><span className="kpi-unit">cr</span></div>
           <div className="kpi-sub">{latest?.num_deals ?? "—"} deals</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Range Total</span></div>
-          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{Math.round(turnover / 1000).toLocaleString()}</span><span className="kpi-unit">k cr</span></div>
+          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{Math.round(turnover / 1000).toLocaleString("en-US")}</span><span className="kpi-unit">k cr</span></div>
           <div className="kpi-sub">{rows.length} trading days</div>
         </div>
       </div>
@@ -105,7 +105,7 @@ export default async function RepoPage({ searchParams }: { searchParams: Promise
                     <tr key={i}>
                       <td>{fmtDate(r.trade_date)}</td>
                       <td className="r mono">{r.num_deals ?? "—"}</td>
-                      <td className="r mono">{r.amount_crore != null ? Math.round(r.amount_crore).toLocaleString() : "—"}</td>
+                      <td className="r mono">{r.amount_crore != null ? Math.round(r.amount_crore).toLocaleString("en-US") : "—"}</td>
                       <td className="r mono">{r.tenor_min_days != null ? `${r.tenor_min_days}–${r.tenor_max_days}d` : "—"}</td>
                       <td className="r mono">{r.rate_min_pct != null ? `${r.rate_min_pct.toFixed(2)}–${r.rate_max_pct?.toFixed(2)}` : "—"}</td>
                       <td className="r mono" style={{ color: "var(--info)" }}>{r.war_pct?.toFixed(2) ?? "—"}</td>

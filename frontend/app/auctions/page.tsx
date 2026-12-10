@@ -24,7 +24,7 @@ function shift(from: string, days: number) {
   const d = new Date(from + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return iso(d);
 }
 const num = (v: number | null | undefined) =>
-  v == null ? "—" : Math.round(v).toLocaleString();
+  v == null ? "—" : Math.round(v).toLocaleString("en-US");
 
 export default async function AuctionsPage({
   searchParams,

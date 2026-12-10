@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import { callMoneyCombo } from "@/lib/terminal";
-import { fmtDate, fmtPct } from "@/lib/format";
+import { fmtDate, fmtPct, fmtNum } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import { ComboChart } from "@/components/terminal/charts";
 import CallMoneyChart from "@/components/CallMoneyChart";
@@ -59,12 +59,12 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">O/N Volume</span></div>
-          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{lastRow?.overnight_volume_crore != null ? Math.round(lastRow.overnight_volume_crore).toLocaleString() : "—"}</span><span className="kpi-unit">cr</span></div>
+          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{lastRow?.overnight_volume_crore != null ? Math.round(lastRow.overnight_volume_crore).toLocaleString("en-US") : "—"}</span><span className="kpi-unit">cr</span></div>
           <div className="kpi-sub">{lastRow?.overnight_deals ?? "—"} deals</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Total Volume</span></div>
-          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{lastRow?.total_volume_crore != null ? Math.round(lastRow.total_volume_crore).toLocaleString() : "—"}</span><span className="kpi-unit">cr</span></div>
+          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{lastRow?.total_volume_crore != null ? Math.round(lastRow.total_volume_crore).toLocaleString("en-US") : "—"}</span><span className="kpi-unit">cr</span></div>
           <div className="kpi-sub">{lastRow?.total_deals ?? "—"} deals · all tenors</div>
         </div>
       </div>
@@ -99,7 +99,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
           const rows = latest.filter((r) => r.product === product).sort((a, b) => (a.maturity_days ?? 0) - (b.maturity_days ?? 0));
           const vol = rows.reduce((s, r) => s + (r.amount_crore ?? 0), 0);
           return (
-            <Panel key={product} title={product} sub={`${Math.round(vol).toLocaleString()} cr · latest day`} span={4} pad={false}>
+            <Panel key={product} title={product} sub={`${Math.round(vol).toLocaleString("en-US")} cr · latest day`} span={4} pad={false}>
               <div className="table-wrap">
                 <table className="dt">
                   <thead><tr><th>Tenor</th><th className="r">Avg</th><th className="r">High</th><th className="r">Low</th><th className="r">Vol</th></tr></thead>
@@ -110,7 +110,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
                         <td className="r mono">{r.average_rate_pct?.toFixed(2) ?? "—"}</td>
                         <td className="r mono neg">{r.highest_rate_pct?.toFixed(2) ?? "—"}</td>
                         <td className="r mono pos">{r.lowest_rate_pct?.toFixed(2) ?? "—"}</td>
-                        <td className="r mono">{r.amount_crore?.toLocaleString() ?? "—"}</td>
+                        <td className="r mono">{fmtNum(r.amount_crore, 2)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -129,12 +129,12 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
                 {[...summary].reverse().map((r, i) => (
                   <tr key={i}>
                     <td>{fmtDate(r.trade_date)}</td>
-                    <td className="r mono">{r.overnight_wavg_rate?.toFixed(2) ?? "—"}%</td>
-                    <td className="r mono neg">{r.overnight_high?.toFixed(2) ?? "—"}%</td>
-                    <td className="r mono pos">{r.overnight_low?.toFixed(2) ?? "—"}%</td>
-                    <td className="r mono">{r.overnight_volume_crore?.toLocaleString() ?? "—"}</td>
+                    <td className="r mono">{fmtPct(r.overnight_wavg_rate)}</td>
+                    <td className="r mono neg">{fmtPct(r.overnight_high)}</td>
+                    <td className="r mono pos">{fmtPct(r.overnight_low)}</td>
+                    <td className="r mono">{fmtNum(r.overnight_volume_crore, 2)}</td>
                     <td className="r mono">{r.overnight_deals ?? "—"}</td>
-                    <td className="r mono">{r.total_volume_crore?.toLocaleString() ?? "—"}</td>
+                    <td className="r mono">{fmtNum(r.total_volume_crore, 2)}</td>
                   </tr>
                 ))}
               </tbody>

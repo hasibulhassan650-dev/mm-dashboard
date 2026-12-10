@@ -3,6 +3,7 @@ import * as React from "react";
 import { Panel, KpiCard, DataTable, SegTabs, LegendToggle, CorridorViz, DrillModal, type Kpi, type Col, type CorridorData, type DrillRow } from "@/components/terminal/ui";
 import { LineChart, StackedArea, type LineSeries, type StackCat } from "@/components/terminal/charts";
 import { useTheme } from "@/components/terminal/ThemeProvider";
+import { fmtNum } from "@/lib/format";
 
 interface Drill { title: string; sub?: string; rows: DrillRow[]; footer?: React.ReactNode }
 
@@ -63,13 +64,13 @@ export default function OverviewView({ d }: { d: OverviewData }) {
     { key: "date", label: "Date" },
     { key: "inst", label: "Instrument", render: (r) => <span className="pill-inst">{r.inst}</span> },
     { key: "tenor", label: "Tenor", mono: true },
-    { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => r.accepted.toLocaleString() },
+    { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
     { key: "rate", label: "Rate", align: "r", mono: true, render: (r) => (r.rate != null ? r.rate.toFixed(2) + "%" : "—") },
     { key: "direction", label: "Flow", align: "r", render: (r) => <span style={{ color: "var(--fg-dim)" }}>{r.direction === "INJECTION" ? "↑ Inject" : "↓ Absorb"}</span> },   // direction, not good/bad (audit A5-13)
   ];
   const secCols: Col<SecAuctionRow>[] = [
     { key: "sec", label: "Security" },
-    { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => r.accepted.toLocaleString() },
+    { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
     { key: "cutoff", label: "Cut-off", align: "r", mono: true, render: (r) => r.cutoff.toFixed(2) + "%" },
     { key: "cover", label: "Cover", align: "r", mono: true, render: (r) => (r.cover != null ? r.cover.toFixed(2) + "×" : "—") },
   ];

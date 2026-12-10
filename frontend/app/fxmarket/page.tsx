@@ -76,11 +76,11 @@ export default async function FxMarketPage({ searchParams }: { searchParams: Pro
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Spot Turnover</span></div>
           <div className="kpi-val"><span className="kpi-num">{latestSpot?.volume_usd_mn?.toFixed(1) ?? "—"}</span><span className="kpi-unit">M$</span></div>
-          <div className="kpi-sub">${Math.round(spotTurnover).toLocaleString()}m in range</div>
+          <div className="kpi-sub">${Math.round(spotTurnover).toLocaleString("en-US")}m in range</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">All Segments (gross)</span></div>
-          <div className="kpi-val"><span className="kpi-num">{Math.round(turnover).toLocaleString()}</span><span className="kpi-unit">M$</span></div>
+          <div className="kpi-val"><span className="kpi-num">{Math.round(turnover).toLocaleString("en-US")}</span><span className="kpi-unit">M$</span></div>
           <div className="kpi-sub" title="Swap and forward notionals are added to spot as BB prints them; the sum is not spot-equivalent turnover (audit A2-11)">spot + forward + swap notionals added, in range</div>
         </div>
       </div>

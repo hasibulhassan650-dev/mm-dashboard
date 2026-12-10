@@ -24,7 +24,7 @@ export default function CallMoneyView({ d }: { d: CallMoneyData }) {
         { k: "Weighted-avg rate", v: <span className="mono">{r.war.toFixed(2)}%</span> },
         { k: "Intraday high", v: <span className="mono neg">{r.hi.toFixed(2)}%</span> },
         { k: "Intraday low", v: <span className="mono pos">{r.lo.toFixed(2)}%</span> },
-        { k: "Turnover", v: <span className="mono">৳{Math.round(r.vol).toLocaleString()} cr</span> },
+        { k: "Turnover", v: <span className="mono">৳{Math.round(r.vol).toLocaleString("en-US")} cr</span> },
       ],
     });
   }
@@ -43,7 +43,7 @@ export default function CallMoneyView({ d }: { d: CallMoneyData }) {
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Volume (today)</span></div>
-          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{d.vol != null ? Math.round(d.vol).toLocaleString() : "—"}</span><span className="kpi-unit">cr</span></div>
+          <div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{d.vol != null ? Math.round(d.vol).toLocaleString("en-US") : "—"}</span><span className="kpi-unit">cr</span></div>
           <div className="kpi-sub">turnover</div>
         </div>
         <div className="kpi">

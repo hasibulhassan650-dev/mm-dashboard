@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
 import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
-import { fmtDate, todayDhaka } from "@/lib/format";
+import { fmtDate, todayDhaka, fmtNum } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import DownloadButton from "@/components/DownloadButton";
 import Freshness from "@/components/Freshness";
@@ -67,7 +67,7 @@ export default async function SecuritiesPage() {
                       <td className="r mono">{s.coupon_rate_pct != null ? `${s.coupon_rate_pct.toFixed(2)}%` : s.security_type === "T_BILL" ? "discount" : "—"}</td>
                       <td style={{ fontSize: 11 }}>{fmtDate(s.issue_date)}</td>
                       <td style={{ fontSize: 11, color: s.maturity_date <= cutoff90 ? "var(--warn)" : undefined }}>{fmtDate(s.maturity_date)}</td>
-                      <td className="r mono">{s.outstanding_bdt_mill?.toLocaleString() ?? "—"}</td>
+                      <td className="r mono">{fmtNum(s.outstanding_bdt_mill, 2)}</td>
                     </tr>
                   ))}
                 </tbody>

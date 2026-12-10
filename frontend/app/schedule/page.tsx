@@ -21,7 +21,7 @@ function monthLabel(ym: string) {
   return `${MONTH[Number(m) - 1]} ${y}`;
 }
 function num(v: number) {
-  return v ? Math.round(v).toLocaleString() : "—";
+  return v ? Math.round(v).toLocaleString("en-US") : "—";
 }
 
 export default async function SchedulePage({
@@ -198,7 +198,7 @@ export default async function SchedulePage({
                               part-published
                             </span>
                           : <span className={bp.net < 0 ? "neg" : "pos"}>
-                              {bp.net < 0 ? "▼" : "▲"} {Math.abs(Math.round(bp.net)).toLocaleString()}
+                              {bp.net < 0 ? "▼" : "▲"} {Math.abs(Math.round(bp.net)).toLocaleString("en-US")}
                             </span>}
                       </td>
                     </tr>
@@ -267,7 +267,7 @@ export default async function SchedulePage({
                   </td>
                   <td className="r mono">
                     {t.net_borrowing_comparable
-                      ? Math.round(t.net_borrowing).toLocaleString()
+                      ? Math.round(t.net_borrowing).toLocaleString("en-US")
                       : <span style={{ color: "var(--info)", fontSize: 10.5 }}>part-published</span>}
                   </td>
                 </tr>
@@ -312,7 +312,7 @@ export default async function SchedulePage({
                     <td className="r mono">
                       {f.net_borrowing_comparable
                         ? <span className={f.net_borrowing > 0 ? "neg" : "pos"}>
-                            {f.net_borrowing > 0 ? "▲" : "▼"} {Math.abs(Math.round(f.net_borrowing)).toLocaleString()}
+                            {f.net_borrowing > 0 ? "▲" : "▼"} {Math.abs(Math.round(f.net_borrowing)).toLocaleString("en-US")}
                           </span>
                         : <span style={{ color: "var(--info)", fontSize: 10.5 }}
                                 title={`BB has published auctions for ${f.auction_months_published} of ${f.months} months in this fiscal year`}>
@@ -385,7 +385,7 @@ function MonthRow({ m, products, couponProducts, cell, cum }: {
       <td className="r mono" style={{ fontWeight: 600 }}>
         {cum == null
           ? <span style={{ color: "var(--info)" }} title="Paused: BB has not published auctions for this month, so a running net would compound a gap">—</span>
-          : <span className={cum > 0 ? "neg" : "pos"}>{cum.toLocaleString()}</span>}
+          : <span className={cum > 0 ? "neg" : "pos"}>{cum.toLocaleString("en-US")}</span>}
       </td>
     </tr>
   );

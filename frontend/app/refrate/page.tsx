@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtNum, fmtPct } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import RefRateChart from "@/components/RefRateChart";
 import DateRangeControl from "@/components/DateRangeControl";
@@ -51,7 +51,7 @@ export default async function RefRatePage({ searchParams }: { searchParams: Prom
       {["1W", "1M", "3M"].map((p) => (
         <div key={p} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
           <span style={{ color: "var(--fg-mute)" }}>{p}</span>
-          <span style={{ color }}>{at(type, p, latestDate)?.toFixed(2) ?? "—"}%</span>
+          <span style={{ color }}>{fmtPct(at(type, p, latestDate))}</span>
         </div>
       ))}
     </div>
@@ -107,7 +107,7 @@ export default async function RefRatePage({ searchParams }: { searchParams: Prom
                   <thead><tr><th>Product</th><th className="r">Rate</th><th className="r">Amount (cr)</th><th className="r">Deals</th></tr></thead>
                   <tbody>
                     {latest.map((r, i) => (
-                      <tr key={i}><td>{r.product}</td><td className="r mono" style={{ color: rtype === "DOMMR" ? "var(--info)" : "var(--s-violet)" }}>{r.rate_pct?.toFixed(2) ?? "—"}%</td><td className="r mono">{r.amount_crore?.toLocaleString() ?? "—"}</td><td className="r mono">{r.num_deals ?? "—"}</td></tr>
+                      <tr key={i}><td>{r.product}</td><td className="r mono" style={{ color: rtype === "DOMMR" ? "var(--info)" : "var(--s-violet)" }}>{fmtPct(r.rate_pct)}</td><td className="r mono">{fmtNum(r.amount_crore, 2)}</td><td className="r mono">{r.num_deals ?? "—"}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -128,8 +128,8 @@ export default async function RefRatePage({ searchParams }: { searchParams: Prom
                       <td>{fmtDate(r.trade_date)}</td>
                       <td><span style={{ color: r.rate_type === "DOMMR" ? "var(--info)" : "var(--s-violet)", fontWeight: 600, fontSize: 11 }}>{r.rate_type}</span></td>
                       <td>{r.product}</td>
-                      <td className="r mono">{r.rate_pct?.toFixed(2) ?? "—"}%</td>
-                      <td className="r mono">{r.amount_crore?.toLocaleString() ?? "—"}</td>
+                      <td className="r mono">{fmtPct(r.rate_pct)}</td>
+                      <td className="r mono">{fmtNum(r.amount_crore, 2)}</td>
                       <td className="r mono">{r.num_deals ?? "—"}</td>
                     </tr>
                   ))}

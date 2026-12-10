@@ -1,15 +1,24 @@
 """Guards for the 09-Dec-2026 five-lane audit (docs/AUDIT_DEC2026.md). Each test names the finding it pins and why."""
-import datetime, importlib.util, pathlib, sys, types
+import datetime, importlib.util, pathlib, re, sys, types
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FRONT = ROOT / "frontend"
 
 
 def _load_router(name):
-    sys.path.insert(0, str(ROOT / "api"))
-    spec = importlib.util.spec_from_file_location(f"_audit_{name}", ROOT / "api/routers" / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # api/ has its own db.py: leave neither its path nor its `db` behind, or a later `import db` gets the API's copy
+    api, prior_db = str(ROOT / "api"), sys.modules.get("db")
+    sys.path.insert(0, api)
+    try:
+        spec = importlib.util.spec_from_file_location(f"_audit_{name}", ROOT / "api/routers" / f"{name}.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.remove(api)
+        if prior_db is None:
+            sys.modules.pop("db", None)
+        else:
+            sys.modules["db"] = prior_db
     return mod
 
 
@@ -341,3 +350,42 @@ def test_one_word_per_concept_for_auction_amounts():
     for p in ("app/yields/page.tsx", "components/terminal/AuctionExplorer.tsx"):
         src = (FRONT / p).read_text(encoding="utf-8")
         assert ">Offered" not in src and ">Bids" in src, p
+
+
+def _front_sources():
+    for d in ("app", "components"):
+        for p in (FRONT / d).rglob("*.tsx"):
+            yield p, p.read_text(encoding="utf-8")
+
+
+def test_every_number_on_the_site_is_grouped_one_way_whatever_the_readers_browser():
+    # A3-05 / F6: a bare toLocaleString() formats in the VIEWER's locale. A bn-BD browser printed Bengali digits or
+    # lakh grouping "5,44,100" while the server rendered "544,100" (hydration mismatch), and it dropped trailing
+    # zeros so one column read "5,310.9" beside "4,377.91". lib/format.ts pins en-US; nothing may bypass that.
+    bad = []
+    for p, src in _front_sources():
+        for i, line in enumerate(src.splitlines(), 1):
+            for m in re.finditer(r"\.toLocale(?:Date|Time)?String\(([^)]*)", line):
+                if not m.group(1).startswith('"en-US"'):
+                    bad.append(f"{p.relative_to(FRONT)}:{i}")
+    assert not bad, f"format through lib/format.ts or pin \"en-US\": {bad}"
+
+
+def test_a_missing_rate_reads_as_a_dash_not_a_dash_percent():
+    # A3-06: `${x?.toFixed(2) ?? "—"}%` appends % to the dash, so Ref Rates showed "1M-%" and T-Bills "-%".
+    bad = [f"{p.relative_to(FRONT)}:{i}" for p, src in _front_sources() for i, line in enumerate(src.splitlines(), 1)
+           if re.search(r'\?\.toFixed\(\d\)(?: \?\? "[^"]*")?\}%', line)]
+    assert not bad, bad
+
+
+def test_call_money_columns_print_every_day_at_the_precision_bb_prints():
+    # F6: the Daily Summary mixed "5,441" and "4,377.91" in one column; a treasurer reads that as two precisions of data.
+    src = (FRONT / "app" / "callmoney" / "page.tsx").read_text(encoding="utf-8")
+    for col in ("amount_crore", "overnight_volume_crore", "total_volume_crore"):
+        assert f"fmtNum(r.{col}, 2)" in src, col
+
+
+def test_the_liquidity_brief_is_stamped_in_dhaka_time():
+    # A3-10: the stamp was rendered on Vercel in UTC ("3:37 PM" when Dhaka read 21:37) while every other stamp says UTC+6.
+    src = (FRONT / "components" / "LiquidityInsights.tsx").read_text(encoding="utf-8")
+    assert "fmtDateTime(data.brief.generated_utc)" in src

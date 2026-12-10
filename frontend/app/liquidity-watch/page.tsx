@@ -26,7 +26,7 @@ const KIND_LABEL: Record<string, string> = {
   SPECIAL_BOND_ARREARS: "Special bonds (arrears)", BUDGET_SUPPORT_FX: "Budget support (USD)",
 };
 const fmt = (v: number | null | undefined, d = 0) =>
-  v == null ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function Dir({ d }: { d: NewsEvent["direction"] }) {
   const col = d === "INJECT" ? "var(--pos)" : d === "ABSORB" ? "var(--warn)" : "var(--fg-mute)";

@@ -61,7 +61,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
   return (
     <Panel
       title="Auction Explorer"
-      sub={`full history ${min} → ${max} · ${bounds.count.toLocaleString()} prints · pick any window`}
+      sub={`full history ${min} → ${max} · ${bounds.count.toLocaleString("en-US")} prints · pick any window`}
       span={12}
       right={<DownloadButton data={rows} filename={`auctions_${from}_${to}`} />}
     >

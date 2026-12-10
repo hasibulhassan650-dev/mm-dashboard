@@ -67,7 +67,7 @@ export default function NextAuction({ data }: { data: NextAuctionResult }) {
         Next {kind} auction {when(n.days_away, n.auction_date)} — {n.tenors.join(", ")}
       </b>
       <div style={{ color: "var(--fg-dim)", marginTop: 2 }}>
-        {n.offered_total_crore > 0 && <>৳{Math.round(n.offered_total_crore).toLocaleString()} crore offered · </>}
+        {n.offered_total_crore > 0 && <>৳{Math.round(n.offered_total_crore).toLocaleString("en-US")} crore offered · </>}
         settles {n.settlement_date ? fmtDate(n.settlement_date) : "—"}
         {data.following.length > 0 && (
           <> · then {data.following.map((f) => `${fmtDate(f.auction_date)} (${f.tenors.join("/")})`).join(", ")}</>

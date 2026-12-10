@@ -18,7 +18,7 @@ function shift(from: string, days: number) {
   const d = new Date(from + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return iso(d);
 }
 const n2 = (v: number | null | undefined) =>
-  v == null ? "" : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  v == null ? "" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default async function AuctionDataPage({
   searchParams,
@@ -72,19 +72,19 @@ export default async function AuctionDataPage({
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Auctions</span></div>
-          <div className="kpi-val"><span className="kpi-num">{sheet.count.toLocaleString()}</span></div>
+          <div className="kpi-val"><span className="kpi-num">{sheet.count.toLocaleString("en-US")}</span></div>
           <div className="kpi-sub">{from} → {to}</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Re-issues</span></div>
-          <div className="kpi-val"><span className="kpi-num">{sheet.reissue_count.toLocaleString()}</span></div>
+          <div className="kpi-val"><span className="kpi-num">{sheet.reissue_count.toLocaleString("en-US")}</span></div>
           <div className="kpi-sub">{sheet.isins_auctioned_more_than_once.length} ISINs sold more than once</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">With ISIN</span></div>
           <div className="kpi-val">
             <span className="kpi-num" style={{ color: gaps ? "var(--warn)" : "var(--pos)" }}>
-              {sheet.with_isin.toLocaleString()}
+              {sheet.with_isin.toLocaleString("en-US")}
             </span>
           </div>
           <div className="kpi-sub">{gaps ? `${gaps} older rows need a re-fetch` : "complete"}</div>
@@ -93,7 +93,7 @@ export default async function AuctionDataPage({
           <div className="kpi-top"><span className="kpi-label">With Sale Value</span></div>
           <div className="kpi-val">
             <span className="kpi-num" style={{ color: noSale ? "var(--warn)" : "var(--pos)" }}>
-              {sheet.with_sale_value.toLocaleString()}
+              {sheet.with_sale_value.toLocaleString("en-US")}
             </span>
           </div>
           <div className="kpi-sub">{noSale ? `${noSale} without` : "complete"}</div>

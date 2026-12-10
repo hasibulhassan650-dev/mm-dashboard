@@ -115,7 +115,7 @@ export default function UpdateStatus() {
                         <span style={{ width: 7, height: 7, borderRadius: "50%", background: tone, flexShrink: 0 }} />
                         {d.label}
                       </span>
-                      <span style={{ fontSize: 10.5, color: "var(--fg-mute)", marginLeft: 13 }}>{d.rows.toLocaleString()} rows</span>
+                      <span style={{ fontSize: 10.5, color: "var(--fg-mute)", marginLeft: 13 }}>{d.rows.toLocaleString("en-US")} rows</span>
                     </span>
                     <span style={{ textAlign: "right" }} suppressHydrationWarning>
                       <b className="mono" style={{ fontSize: 11.5, color: tone }}>{current ? "Current" : "Behind"}</b>

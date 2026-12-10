@@ -11,7 +11,7 @@ import type { SukukBlock } from "@/lib/api";
  * that is not derivable, and a guessed figure is worse than a blank.
  */
 const fmt = (v: number | null | undefined, d = 0) =>
-  v == null ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** 1st 2nd 3rd 4th ... 11th 12th 13th ... 21st 22nd 23rd (the old [, "st", "nd", "rd"][n] lookup gave 21th/22th/23th). */
 export function ordinal(n: number): string {

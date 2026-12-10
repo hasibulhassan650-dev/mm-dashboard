@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Insights, InsightStatement } from "@/lib/api";
-import { parseTs } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 
 /**
@@ -9,9 +9,9 @@ import { Panel } from "@/components/terminal/ui";
  * unknown (never 0), and news-derived events are listed beside the numbers and never inside them.
  */
 const n0 = (v: number | null | undefined) =>
-  v == null ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  v == null ? "—" : v.toLocaleString("en-US", { maximumFractionDigits: 0 });
 const signed = (v: number | null | undefined) =>
-  v == null ? "—" : `${v > 0 ? "+" : ""}${v.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  v == null ? "—" : `${v > 0 ? "+" : ""}${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
 const REGIME_COLOR: Record<string, string> = {
   TIGHT: "var(--neg)", SURPLUS: "var(--info)", BALANCED: "var(--pos)", UNKNOWN: "var(--warn)",
@@ -66,7 +66,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
       {data.brief && (
         <div className="grid12" style={{ marginBottom: "var(--gap)" }}>
         <Panel title="Liquidity brief" span={12}
-               sub={`${data.brief.by === "code" ? "composed from the facts by code" : "drafted by an AI model from the facts; every number written and checked by code"} · ${parseTs(data.brief.generated_utc).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`}>
+               sub={`${data.brief.by === "code" ? "composed from the facts by code" : "drafted by an AI model from the facts; every number written and checked by code"} · ${fmtDateTime(data.brief.generated_utc)}`}>
           <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: "var(--fg)" }}>{data.brief.text}</p>
           <div style={{ marginTop: 8, fontSize: 11, color: "var(--fg-mute)" }}>
             Shown only while the figures below are the ones it describes; it is rewritten when they change. Press-reported events are not part of it.

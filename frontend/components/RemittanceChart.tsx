@@ -13,7 +13,7 @@ function MTooltip({ active, payload, label }: TipProps) {
     <div style={{ background: "var(--tip-bg)", border: "1px solid var(--border)", borderRadius: 8, padding: "8px 12px", fontSize: 12 }}>
       <div style={{ color: "var(--fg)", fontWeight: 600 }}>{label}</div>
       <div style={{ color: "var(--s-violet)", fontFamily: "monospace" }}>
-        {v == null ? "—" : `$${(Number(v) / 1000).toFixed(2)}bn`} <span style={{ color: "var(--fg-mute)" }}>({v == null ? "—" : `$${Number(v).toLocaleString()}mn`})</span>
+        {v == null ? "—" : `$${(Number(v) / 1000).toFixed(2)}bn`} <span style={{ color: "var(--fg-mute)" }}>({v == null ? "—" : `$${Number(v).toLocaleString("en-US")}mn`})</span>
       </div>
     </div>
   );

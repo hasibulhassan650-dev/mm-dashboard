@@ -68,7 +68,7 @@ export default function ScheduleChart({ data }: { data: ScheduleByProduct }) {
           <Tooltip
             contentStyle={{ background: "var(--tip-bg)", border: "1px solid var(--border)",
                             borderRadius: 8, fontSize: 11.5, color: "var(--fg)" }}
-            formatter={(v, name) => [`${Number(v).toLocaleString()} cr`, String(name)]}
+            formatter={(v, name) => [`${Number(v).toLocaleString("en-US")} cr`, String(name)]}
           />
           <Legend wrapperStyle={{ fontSize: 11 }} />
           {shown.map((s) => (

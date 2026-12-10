@@ -136,21 +136,21 @@ export default async function DrilldownPage({
       )}
 
       <div className={`grid grid-cols-2 gap-4 ${(buybacks.length > 0) !== ((s.sukuk_inflow_mill ?? 0) > 0) ? "md:grid-cols-6" : (buybacks.length > 0 && (s.sukuk_inflow_mill ?? 0) > 0) ? "md:grid-cols-7" : "md:grid-cols-5"}`}>
-        <StatCard label="Maturity Inflow" value={`${s.maturity_inflow_mill.toLocaleString()}`} sub="BDT million" color="green" />
-        <StatCard label="Coupon Inflow"   value={`${s.coupon_inflow_mill.toLocaleString()}`}   sub="BDT million" color="green" />
+        <StatCard label="Maturity Inflow" value={`${s.maturity_inflow_mill.toLocaleString("en-US")}`} sub="BDT million" color="green" />
+        <StatCard label="Coupon Inflow"   value={`${s.coupon_inflow_mill.toLocaleString("en-US")}`}   sub="BDT million" color="green" />
         {buybacks.length > 0 && (
           <StatCard label="Buyback Inflow"
-            value={`${(s.buyback_inflow_mill ?? 0).toLocaleString()}`}
+            value={`${(s.buyback_inflow_mill ?? 0).toLocaleString("en-US")}`}
             sub="early principal · BDT million" color="green" />
         )}
         {(s.sukuk_inflow_mill ?? 0) > 0 && (
           <StatCard label="Sukuk Inflow"
-            value={`${(s.sukuk_inflow_mill ?? 0).toLocaleString()}`}
+            value={`${(s.sukuk_inflow_mill ?? 0).toLocaleString("en-US")}`}
             sub="BGIS principal + profit · BDT million" color="green" />
         )}
-        <StatCard label="Total Inflow"    value={`${s.total_inflow_mill.toLocaleString()}`}    sub="BDT million" color="blue" />
-        <StatCard label="Auction Outflow" value={`${s.auction_outflow_mill.toLocaleString()}`} sub="BDT million" color="red" />
-        <StatCard label="Net Borrowing"   value={`${s.net_borrowing_mill > 0 ? "▲" : "▼"} ${Math.abs(s.net_borrowing_mill).toLocaleString()}`}
+        <StatCard label="Total Inflow"    value={`${s.total_inflow_mill.toLocaleString("en-US")}`}    sub="BDT million" color="blue" />
+        <StatCard label="Auction Outflow" value={`${s.auction_outflow_mill.toLocaleString("en-US")}`} sub="BDT million" color="red" />
+        <StatCard label="Net Borrowing"   value={`${s.net_borrowing_mill > 0 ? "▲" : "▼"} ${Math.abs(s.net_borrowing_mill).toLocaleString("en-US")}`}
           sub={s.net_borrowing_mill > 0 ? "net borrower" : "net repayer"}
           color={s.net_borrowing_mill > 0 ? "amber" : "green"} />
       </div>
@@ -163,7 +163,7 @@ export default async function DrilldownPage({
           {newsEvents.map((e) => (
             <div key={e.id} className="text-xs t-dim" style={{ lineHeight: 1.8 }}>
               <b className="t-fg">{e.kind.replace(/_/g, " ").toLowerCase()}</b> · {e.direction.toLowerCase()} ·{" "}
-              {e.amount_crore == null ? "amount not stated" : <b className="mono">{e.amount_crore.toLocaleString()} cr</b>}
+              {e.amount_crore == null ? "amount not stated" : <b className="mono">{e.amount_crore.toLocaleString("en-US")} cr</b>}
               {e.status ? ` · ${e.status.toLowerCase()}` : ""} · {e.counterparty ?? "counterparty not stated"} — {e.summary}{" "}
               {e.sources[0] && <a href={safeHref(e.sources[0].url)} target="_blank" rel="noreferrer" className="t-info">source</a>}
             </div>
@@ -180,8 +180,8 @@ export default async function DrilldownPage({
           {deskBuybacks.map((b) => (
             <div key={b.isin} className="text-xs t-dim" style={{ lineHeight: 1.8 }}>
               <span className="mono t-fg">{b.isin}</span> · accepted face{" "}
-              <b className="mono">{b.accepted_face_crore.toLocaleString(undefined, { minimumFractionDigits: 2 })}</b> cr
-              {b.cash_paid_crore != null && <> · cash <b className="mono">{b.cash_paid_crore.toLocaleString()}</b> cr</>}
+              <b className="mono">{b.accepted_face_crore.toLocaleString("en-US", { minimumFractionDigits: 2 })}</b> cr
+              {b.cash_paid_crore != null && <> · cash <b className="mono">{b.cash_paid_crore.toLocaleString("en-US")}</b> cr</>}
               {b.entered_by ? ` · entered by ${b.entered_by}` : ""}. BB has not published this buyback yet, so the
               ladder does not include it.
             </div>
@@ -213,14 +213,14 @@ export default async function DrilldownPage({
                   <td className="py-1 pr-2">{b.security_name_norm ?? "—"}</td>
                   <td className="py-1 pr-2 text-right mono">{b.bids_received_count ?? "—"}</td>
                   <td className="py-1 pr-2 text-right mono">
-                    {b.offered_face_crore?.toLocaleString() ?? "—"}
+                    {b.offered_face_crore?.toLocaleString("en-US") ?? "—"}
                   </td>
                   <td className="py-1 pr-2 text-right mono">
-                    {b.accepted_face_crore?.toLocaleString() ?? "—"}
+                    {b.accepted_face_crore?.toLocaleString("en-US") ?? "—"}
                   </td>
                   <td className="py-1 pr-2 text-right mono t-mute"
                       title="BB publishes no price for a buyback, so the ladder uses the face value. This bond traded at a premium, so the true cash was higher.">
-                    {b.cash_paid_crore?.toLocaleString() ?? "not published"}
+                    {b.cash_paid_crore?.toLocaleString("en-US") ?? "not published"}
                   </td>
                   <td className="py-1 mono">{b.auction_date ?? "—"}</td>
                 </tr>
@@ -277,7 +277,7 @@ export default async function DrilldownPage({
                       </span>
                       <span className="t-mute ml-1">({o.direction.toLowerCase()} maturing)</span>
                     </td>
-                    <td className="py-1 text-right t-fg font-mono">{o.crore.toLocaleString()}</td>
+                    <td className="py-1 text-right t-fg font-mono">{o.crore.toLocaleString("en-US")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -305,7 +305,7 @@ export default async function DrilldownPage({
                     <tr key={i} className="border-b bd">
                       <td className="py-1 pr-2 font-mono t-dim">{m.isin}</td>
                       <td className="py-1 pr-2 t-dim truncate max-w-[120px]">{m.security_name_norm ?? m.isin}</td>
-                      <td className="py-1 text-right t-fg font-mono">{(m.principal_bdt_mill ?? 0).toLocaleString()}</td>
+                      <td className="py-1 text-right t-fg font-mono">{(m.principal_bdt_mill ?? 0).toLocaleString("en-US")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -361,7 +361,7 @@ export default async function DrilldownPage({
                       <td className="py-1 pr-2 t-dim">{a.security_type}</td>
                       <td className="py-1 pr-2 t-dim">{a.tenor_label}</td>
                       <td className="py-1 pr-2 text-right t-fg font-mono">
-                        {a.accepted_amount_bdt_mill ? a.accepted_amount_bdt_mill.toLocaleString() : "PLANNED"}
+                        {a.accepted_amount_bdt_mill ? a.accepted_amount_bdt_mill.toLocaleString("en-US") : "PLANNED"}
                       </td>
                       <td className="py-1">
                         <span className={`px-1 py-0.5 rounded text-xs ${a.outflow_status === "CONFIRMED" ? "b-pos-soft t-pos" : "b-warn-soft t-warn"}`}>
@@ -383,7 +383,7 @@ export default async function DrilldownPage({
  *  a zero: a day outside a source's coverage has no figure, and 0 would be a
  *  claim that nothing happened. */
 function CumLine({ label, b }: { label: string; b: CumulativeBlock }) {
-  const fmt = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const fmt = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const cls = (v: number) => (v < 0 ? "t-warn" : "t-pos");
   return (
     <div className="rounded-lg px-3 py-2 b-panel2" style={{ minWidth: 260 }}>
@@ -425,7 +425,7 @@ function Line({ label, hint, value, tone, known, strong, big }: {
       <div className={`font-mono ${known ? cls : "t-mute"}`}
            style={{ fontSize: big ? 20 : 15, fontWeight: strong ? 700 : 500, marginTop: 2 }}>
         {known
-          ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+          ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
           : <span title="No data for this date — not zero">—</span>}
       </div>
       {hint && <div className="t-mute" style={{ fontSize: 10, maxWidth: 170, marginTop: 2 }}>{hint}</div>}

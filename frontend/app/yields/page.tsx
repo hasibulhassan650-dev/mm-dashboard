@@ -3,7 +3,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import { buildCurve, deskOverlay } from "@/lib/terminal";
 import { bidToCover } from "@/lib/analytics";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtNum } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import YieldsView from "@/components/terminal/views/YieldsView";
 import AuctionExplorer from "@/components/terminal/AuctionExplorer";
@@ -135,7 +135,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
                     <td style={{ maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis" }}>{r.security_name_norm ?? r.isin}</td>
                     <td className="r mono">{r.remaining_years.toFixed(2)}</td>
                     <td className="r mono">{r.market_yield_pct.toFixed(4)}%</td>
-                    <td className="r mono">{r.outstanding_bdt_mill?.toLocaleString()}</td>
+                    <td className="r mono">{fmtNum(r.outstanding_bdt_mill, 2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -152,8 +152,8 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
                     <td><span className="pill-inst">{r.security_type}</span></td>
                     <td className="mono">{r.tenor_label}</td>
                     <td className="r mono">{r.cutoff_yield_pct.toFixed(4)}%</td>
-                    <td className="r mono">{r.offered_bdt_crore?.toLocaleString() ?? "—"}</td>
-                    <td className="r mono">{r.accepted_bdt_crore?.toLocaleString() ?? "—"}</td>
+                    <td className="r mono">{fmtNum(r.offered_bdt_crore, 2)}</td>
+                    <td className="r mono">{fmtNum(r.accepted_bdt_crore, 2)}</td>
                   </tr>
                 ))}
               </tbody>

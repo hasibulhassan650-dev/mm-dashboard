@@ -12,7 +12,7 @@ import type { OmoInjection } from "@/lib/api";
  */
 const LABEL: Record<string, string> = Object.fromEntries(OMO_INSTRUMENTS.map((i) => [i.key, i.label]));
 const fmt = (v: number | null | undefined, d = 0) =>
-  v == null ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 export default function OmoInjectionPanel({ data }: { data: OmoInjection | null }) {
   if (!data || !data.totals || !data.as_of) {

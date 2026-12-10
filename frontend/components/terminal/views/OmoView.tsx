@@ -7,7 +7,7 @@ import OmoNetLiquidityChart from "@/components/OmoNetLiquidityChart";
 import DownloadButton from "@/components/DownloadButton";
 import { OMO_INSTRUMENTS, OMO_ABSORPTION_KEYS } from "@/lib/terminal";
 import type { OmoOutstandingRow, OmoTxnRow } from "@/lib/api";
-import { todayDhaka } from "@/lib/format";
+import { todayDhaka, fmtNum } from "@/lib/format";
 
 const OMO_META = new Map(OMO_INSTRUMENTS.map((i) => [i.key, i]));
 const isAbsorb = (inst: string) => OMO_ABSORPTION_KEYS.has(inst);
@@ -36,7 +36,7 @@ export default function OmoView({ d }: { d: OmoData }) {
     { key: "date", label: "Date" },
     { key: "inst", label: "Instrument", render: (r) => <span className="pill-inst">{r.inst}</span> },
     { key: "tenor", label: "Tenor", mono: true },
-    { key: "accepted", label: "Accepted (cr)", align: "r", mono: true, render: (r) => r.accepted.toLocaleString() },
+    { key: "accepted", label: "Accepted (cr)", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
     { key: "rate", label: "Rate", align: "r", mono: true, render: (r) => (r.rateRange ? r.rateRange.replace("-", "–") + "%" : r.rate != null ? r.rate.toFixed(2) + "%" : "—") },
     { key: "maturity", label: "Maturity" },
     { key: "direction", label: "Flow", align: "r", render: (r) => <span className={r.direction === "INJECTION" ? "pos" : "neg"}>{r.direction === "INJECTION" ? "Inject" : "Absorb"}</span> },
@@ -153,7 +153,7 @@ export default function OmoView({ d }: { d: OmoData }) {
             onPointClick={(i) => d.omoSeries[i] && setDrill(omoDayDrill(d.omoSeries[i], d.omoCats))} />
         </Panel>
         <Panel title="Net Liquidity Stance" sub="injection − absorption per day · >0 = BB adding liquidity (tight)" span={12}
-          right={d.stance ? <span className={"delta " + (d.stance.tone === "tight" ? "neg" : "pos")}>{d.stance.label}{d.latestNet != null ? ` · ${Math.round(d.latestNet).toLocaleString()} cr` : ""}</span> : null}>
+          right={d.stance ? <span className={"delta " + (d.stance.tone === "tight" ? "neg" : "pos")}>{d.stance.label}{d.latestNet != null ? ` · ${Math.round(d.latestNet).toLocaleString("en-US")} cr` : ""}</span> : null}>
           <OmoNetLiquidityChart rows={d.outstanding} />
         </Panel>
         <Panel title="What these instruments mean" sub="every OMO facility in the data · green = injects (adds market liquidity), red = mops up (absorbs)" span={12}>
@@ -186,11 +186,11 @@ export default function OmoView({ d }: { d: OmoData }) {
                 {outPivot.rows.map((row, ri) => (
                   <tr key={ri}>
                     <td>{row.date}</td>
-                    {outPivot.instList.map((i) => <td key={i} className="r mono">{Number(row[i]) ? Number(row[i]).toLocaleString() : ""}</td>)}
-                    <td className="r mono pos">{Number(row["Injection (support)"]).toLocaleString()}</td>
-                    <td className="r mono neg">{Number(row["Mop-up (SDF)"]) ? Number(row["Mop-up (SDF)"]).toLocaleString() : ""}</td>
-                    <td className="r mono" style={{ color: Number(row["Net liquidity"]) >= 0 ? "var(--info)" : "var(--warn)" }}>{Number(row["Net liquidity"]).toLocaleString()}</td>
-                    <td className="r mono" style={{ fontWeight: 600 }}>{Number(row["Total (gross)"]).toLocaleString()}</td>
+                    {outPivot.instList.map((i) => <td key={i} className="r mono">{Number(row[i]) ? fmtNum(Number(row[i]), 2) : ""}</td>)}
+                    <td className="r mono pos">{fmtNum(Number(row["Injection (support)"]), 2)}</td>
+                    <td className="r mono neg">{Number(row["Mop-up (SDF)"]) ? fmtNum(Number(row["Mop-up (SDF)"]), 2) : ""}</td>
+                    <td className="r mono" style={{ color: Number(row["Net liquidity"]) >= 0 ? "var(--info)" : "var(--warn)" }}>{fmtNum(Number(row["Net liquidity"]), 2)}</td>
+                    <td className="r mono" style={{ fontWeight: 600 }}>{fmtNum(Number(row["Total (gross)"]), 2)}</td>
                   </tr>
                 ))}
                 {outPivot.rows.length === 0 && <tr><td colSpan={outPivot.instList.length + 5} style={{ textAlign: "center", color: "var(--fg-mute)", padding: 16 }}>No outstanding in the selected window.</td></tr>}
@@ -214,9 +214,9 @@ export default function OmoView({ d }: { d: OmoData }) {
                 {ladderByDate.map((r, i) => (
                   <tr key={i}>
                     <td>{r.date}</td>
-                    <td className="r mono neg">{r.outflow_cr ? r.outflow_cr.toLocaleString() : ""}</td>
-                    <td className="r mono pos">{r.inflow_cr ? r.inflow_cr.toLocaleString() : ""}</td>
-                    <td className="r mono" style={{ fontWeight: 600, color: r.net_drain_cr > 0 ? "var(--warn)" : "var(--info)" }}>{r.net_drain_cr.toLocaleString()}</td>
+                    <td className="r mono neg">{r.outflow_cr ? fmtNum(r.outflow_cr, 2) : ""}</td>
+                    <td className="r mono pos">{r.inflow_cr ? fmtNum(r.inflow_cr, 2) : ""}</td>
+                    <td className="r mono" style={{ fontWeight: 600, color: r.net_drain_cr > 0 ? "var(--warn)" : "var(--info)" }}>{fmtNum(r.net_drain_cr, 2)}</td>
                   </tr>
                 ))}
                 {ladderByDate.length === 0 && <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--fg-mute)", padding: 16 }}>No live OMO maturing ahead.</td></tr>}
@@ -239,7 +239,7 @@ export default function OmoView({ d }: { d: OmoData }) {
                     <td><span className="pill-inst">{r.instrument}</span></td>
                     <td className="mono">{r.tenor}</td>
                     <td>{r.injected_on}</td>
-                    <td className="r mono">{r.amount_cr.toLocaleString()}</td>
+                    <td className="r mono">{fmtNum(r.amount_cr, 2)}</td>
                     <td><span className={r.operation === "INJECTION" ? "pos" : "neg"}>{r.operation === "INJECTION" ? "Inject" : "Absorb"}</span></td>
                     <td style={{ color: r.operation === "INJECTION" ? "var(--warn)" : "var(--info)" }}>{r.flow_at_maturity}</td>
                   </tr>

@@ -11,7 +11,7 @@ import { tracker } from "@/lib/safe";
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
 const n2 = (v: number | null | undefined) =>
-  v == null ? "" : v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  v == null ? "" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default async function IslamicPage() {
   // The three reads are independent: one failing must not hide the others, and "BGIIB has no rows" must not hide

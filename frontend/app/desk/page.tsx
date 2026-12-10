@@ -163,9 +163,9 @@ export default async function DeskPage() {
                   <tr key={`${b.isin}-${b.settlement_date}`}>
                     <td className="mono">{String(b.settlement_date).slice(0, 10)}</td>
                     <td className="mono">{b.isin}</td>
-                    <td className="r mono">{b.accepted_face_crore.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td className="r mono">{b.accepted_face_crore.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                     <td className="r mono">{b.bb_accepted_face_crore == null ? "—"
-                      : b.bb_accepted_face_crore.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                      : b.bb_accepted_face_crore.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                     <td className="r mono">{b.diff_face_crore == null ? "" : b.diff_face_crore.toFixed(2)}</td>
                     <td style={{ fontSize: 11 }}>
                       {b.confirmed ? <span style={{ color: "var(--pos)" }}>BB confirmed</span>
