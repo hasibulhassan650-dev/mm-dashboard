@@ -103,27 +103,8 @@ def get_injection(window_days: int = Query(30, ge=1, le=365)):
         session.close()
 
 
-@router.get("/summary")
-def get_summary():
-    """Today's outstanding snapshot — one row per instrument."""
-    today = datetime.date.today()
-    session = get_session()
-    try:
-        rows = session.execute(text("""
-            SELECT instrument, direction,
-                   COUNT(*) as tranches,
-                   ROUND(SUM(accepted_bdt_crore)::numeric, 2) as outstanding_bdt_crore,
-                   MIN(maturity_date) as next_maturity,
-                   MAX(maturity_date) as last_maturity
-            FROM omo_transactions
-            WHERE transaction_date <= :today AND maturity_date > :today
-              AND accepted_bdt_crore > 0
-            GROUP BY instrument, direction
-            ORDER BY direction DESC, instrument
-        """), {"today": str(today)}).fetchall()
-        return [dict(r._mapping) for r in rows]
-    finally:
-        session.close()
+# /summary (a 'current stock' measured at today, which no page read) was removed 10-Dec-2026: a second stock on a
+# different as-of date was a trap (audit A2-04). The stock is /injection (omo_logic.injection_summary).
 
 
 @router.get("/maturity-ladder")

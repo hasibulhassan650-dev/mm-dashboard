@@ -96,7 +96,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
 
       <div className="table-wrap" style={{ maxHeight: 360, overflowY: "auto", marginTop: 14 }}>
         <table className="dt">
-          <thead><tr><th>Auction Date</th><th>Issue Date</th><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r">Offered (cr)</th><th className="r">Accepted (cr)</th><th className="r">B/C</th></tr></thead>
+          <thead><tr><th>Auction Date</th><th>Issue Date</th><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r" title="Bids received at the auction. The amount BB notified (offered) is on the Auctions page.">Bids (cr)</th><th className="r">Accepted (cr)</th><th className="r">B/C</th></tr></thead>
           <tbody>
             {rows.length === 0 && !loading && (
               <tr><td colSpan={8} style={{ textAlign: "center", color: "var(--fg-mute)", height: 80 }}>No auctions in this window.</td></tr>

@@ -145,7 +145,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
         <Panel title="Primary Market (BB Treasury)" sub="latest per tenor" span={6} pad={false}>
           <div className="table-wrap" style={{ maxHeight: 340, overflowY: "auto" }}>
             <table className="dt">
-              <thead><tr><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r">Offered</th><th className="r">Accepted</th></tr></thead>
+              <thead><tr><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r" title="Bids received at the auction. The amount BB notified (offered) is on the Auctions page.">Bids</th><th className="r">Accepted</th></tr></thead>
               <tbody>
                 {primary.map((r, i) => (
                   <tr key={i}>
@@ -165,7 +165,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
           right={<DownloadButton data={history} filename="yields_auction_history" />}>
           <div className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
             <table className="dt">
-              <thead><tr><th>Auction Date</th><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r">Offered (cr)</th><th className="r">Accepted (cr)</th><th className="r">B/C</th></tr></thead>
+              <thead><tr><th>Auction Date</th><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r" title="Bids received at the auction. The amount BB notified (offered) is on the Auctions page.">Bids (cr)</th><th className="r">Accepted (cr)</th><th className="r">B/C</th></tr></thead>
               <tbody>
                 {history.map((r, i) => {
                   const bc = bidToCover(r);

@@ -333,3 +333,11 @@ def test_a_reread_that_changes_nothing_does_not_restamp_the_row():
     assert s.query(PrimaryYieldSnapshot).one().ingested_utc == first, "an unchanged re-read moved the stamp"
     upsert_primary_yield(s, dict(row, accepted_bdt_crore=3500.0)); s.commit()
     assert s.query(PrimaryYieldSnapshot).one().ingested_utc > first, "a real change must move the stamp"
+
+
+def test_one_word_per_concept_for_auction_amounts():
+    # A2-05: primary_yield_snapshots.offered_bdt_crore is the BIDS RECEIVED (91D 06-Dec: 8,647.89) while the auction
+    # calendar's 'offered' is BB's notified amount (3,000): 102 of 102 auctions differ, and both pages said 'Offered'.
+    for p in ("app/yields/page.tsx", "components/terminal/AuctionExplorer.tsx"):
+        src = (FRONT / p).read_text(encoding="utf-8")
+        assert ">Offered" not in src and ">Bids" in src, p

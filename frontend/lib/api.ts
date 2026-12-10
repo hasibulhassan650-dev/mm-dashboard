@@ -48,7 +48,6 @@ export const exportUrl = {
 };
 
 export const api = {
-  omoSummary:      () => get<OmoSummaryRow[]>("/api/omo/summary"),
   omoOutstanding:  (days = 90) => get<OmoOutstandingRow[]>("/api/omo/outstanding", { days }),
   omoTransactions: (days = 60) => get<OmoTxnRow[]>("/api/omo/transactions", { days }),
   news: async (days = 120, redundant = false, minor = false): Promise<NewsFeed | null> => {
@@ -897,10 +896,6 @@ export interface NextAuctionResult {
   following: UpcomingAuction[];
 }
 
-export interface OmoSummaryRow {
-  instrument: string; direction: string; tranches: number;
-  outstanding_bdt_crore: number; next_maturity: string; last_maturity: string;
-}
 export interface OmoOutstandingRow {
   date: string; instrument: string; outstanding_bdt_crore: number;
   direction?: string;
