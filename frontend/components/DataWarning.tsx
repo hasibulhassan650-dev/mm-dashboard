@@ -176,6 +176,18 @@ export function SourceChangeNotice() {
   const items = all.filter((n) => n.table === "source");
   const onRecord = all.filter((n) => n.table !== "source");
   const src = (m: string) => m.replace(/^source:\s*/, "").split(":")[0];
+  // A readable line, not the raw record: the step id becomes a dataset name, a press-release id and URLs are dropped
+  // (they stay in the hover text), and the text is cut at a word, never mid-word (was a hard 60-character slice that
+  // printed 'pr14381', 'omo-coverage', '...no OMO operati', audit A3-08).
+  const LABEL: Record<string, string> = { bgiib: "BGIIB", "omo-coverage": "OMO", "omo-ledger": "OMO ledger",
+    "calendar-list": "Holiday calendar", sukuk: "Sukuk", fxrates: "Exchange rates", fxmarket: "Interbank FX" };
+  const readable = (m: string) => {
+    const [head, ...rest] = m.split(":");
+    let body = rest.join(":").replace(/^\s*pr\d+:\s*/, "").replace(/\(?https?:\/\/\S+\)?/g, "").replace(/\s+/g, " ").trim();
+    body = body.split(/(?<=\.)\s/)[0];
+    if (body.length > 110) body = body.slice(0, body.lastIndexOf(" ", 110)) + "…";
+    return `${LABEL[head.trim()] ?? head.trim()}: ${body}`;
+  };
   const onRecordBanner = onRecord.length > 0 && (
     <div style={{
       background: "var(--panel)", border: "1px solid var(--border)",
@@ -187,13 +199,13 @@ export function SourceChangeNotice() {
         {onRecord.map((n, i) => (
           <span key={i} title={n.message}>
             {i > 0 && " · "}
-            {n.message.split(":").slice(0, 3).join(":").slice(0, 60)}
+            {readable(n.message)}
             {n.age_days != null && n.age_days > 0 &&
               <span style={{ color: "var(--fg-mute)" }}> ({n.age_days}d)</span>}
           </span>
         ))}
       </span>
-      <span style={{ color: "var(--fg-mute)" }}>— BB-side gaps and ledger differences, each explained or recorded with evidence (hover for the reason).</span>
+      <span style={{ color: "var(--fg-mute)" }}>— known gaps and differences, listed so they are not forgotten, not because each is explained (hover for the detail).</span>
     </div>
   );
   if (!items.length) return <>{onRecordBanner}</>;
