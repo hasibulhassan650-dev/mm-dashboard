@@ -52,7 +52,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     term: "AR", full: "Assured Repo / Liquidity support", category: "Operations",
-    def: "A term liquidity-support repo instrument in the OMO data, typically longer-dated (e.g. 180D). Injects liquidity.",
+    def: "A liquidity-support repo in the OMO data, dealt at tenors from overnight to 180 days (in late 2026 mostly 1D and 7D). Injects liquidity.",
   },
   {
     term: "CM_REPO", full: "Capital Market Repo", category: "Operations",

@@ -20,7 +20,7 @@ export interface OmoInstrument extends StackCat {
 }
 export const OMO_INSTRUMENTS: OmoInstrument[] = [
   { key: "CB_REPO", label: "Repo",         full: "Central Bank Repo",                color: "var(--s-blue)", direction: "INJECTION",  desc: "BB lends cash to banks against securities (injection)" },
-  { key: "AR",      label: "Assured Repo", full: "Assured Repo",                     color: "var(--s-green)", direction: "INJECTION",  desc: "Term liquidity-support repo, usually longer-dated (injection)" },
+  { key: "AR",      label: "Assured Repo", full: "Assured Repo",                     color: "var(--s-green)", direction: "INJECTION",  desc: "Liquidity-support repo, dealt from overnight to 180 days (injection)" },
   { key: "IBLF",    label: "IBLF",         full: "Islamic Banks Liquidity Facility", color: "var(--s-violet)", direction: "INJECTION",  desc: "Short-term funds for Shariah-compliant banks (injection)" },
   { key: "SLF",     label: "SLF",          full: "Standing Lending Facility",        color: "var(--s-amber)", direction: "INJECTION",  desc: "Overnight borrowing from BB at the corridor ceiling (injection)" },
   { key: "MLS",     label: "MLS",          full: "Mudaraba Liquidity Support",       color: "var(--s-pink)", direction: "INJECTION",  desc: "Shariah (Mudaraba) liquidity support for Islamic banks (injection)" },

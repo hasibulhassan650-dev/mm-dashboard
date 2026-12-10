@@ -137,7 +137,7 @@ def injection_summary(session, as_of=None, window_days: int = 30) -> Dict:
 # here still gets its column and a row in the legend - saying so - rather than vanishing from the file.
 FACILITY_NOTES = {
     "CB_REPO": ("Central Bank Repo", "BB lends cash to banks against securities (injection)."),
-    "AR": ("Assured Repo", "Term liquidity-support repo, usually longer-dated (injection)."),
+    "AR": ("Assured Repo", "Liquidity-support repo, dealt from overnight to 180 days (injection)."),
     "IBLF": ("Islamic Banks Liquidity Facility", "Short-term funds for Shariah-compliant banks (injection)."),
     "SLF": ("Standing Lending Facility", "Overnight borrowing from BB at the corridor ceiling (injection)."),
     "MLS": ("Mudaraba Liquidity Support", "Shariah (Mudaraba) liquidity support for Islamic banks (injection)."),

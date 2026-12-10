@@ -65,7 +65,7 @@ export default function OverviewView({ d }: { d: OverviewData }) {
     { key: "tenor", label: "Tenor", mono: true },
     { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => r.accepted.toLocaleString() },
     { key: "rate", label: "Rate", align: "r", mono: true, render: (r) => (r.rate != null ? r.rate.toFixed(2) + "%" : "—") },
-    { key: "direction", label: "Flow", align: "r", render: (r) => <span className={r.direction === "INJECTION" ? "pos" : "neg"}>{r.direction === "INJECTION" ? "Inject" : "Absorb"}</span> },
+    { key: "direction", label: "Flow", align: "r", render: (r) => <span style={{ color: "var(--fg-dim)" }}>{r.direction === "INJECTION" ? "↑ Inject" : "↓ Absorb"}</span> },   // direction, not good/bad (audit A5-13)
   ];
   const secCols: Col<SecAuctionRow>[] = [
     { key: "sec", label: "Security" },
