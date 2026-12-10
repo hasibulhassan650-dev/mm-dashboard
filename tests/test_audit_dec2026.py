@@ -302,3 +302,12 @@ def test_on_record_banner_reads_as_sentences_not_raw_records():
     assert out[1].startswith("OMO: 1 day(s) the market traded have no OMO operations on record")
     assert "https" not in out[2] and out[2].startswith("Holiday calendar: BB published its 2027 holiday list")
     assert all(not re.search(r"\w…", o) or o.endswith("…") for o in out)
+
+
+def test_the_calendar_waiting_line_does_not_deny_a_published_list():
+    # A5-08 / A1-11: the same status payload said 'BB posts the next list in late December' (waiting) and 'BB published
+    # its 2027 holiday list' (notice). Once the yearly-list circular is on record, the waiting line must say what is late:
+    # BB's holiday page, not BB.
+    src = (ROOT / "validate.py").read_text(encoding="utf-8")
+    block = src.split("holiday_calendar reaches only", 1)[0].rsplit("elif ahead < 45:", 1)[1]
+    assert "status = 'YEARLY_LIST'" in block and "has not posted it yet" in block

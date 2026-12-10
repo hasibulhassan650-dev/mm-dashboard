@@ -1592,9 +1592,21 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                 # BB publishes the next year's list in late December, so a
                 # thinning horizon in November is BB's cadence, not our bug —
                 # until it runs out, which is a defect by the rule above.
+                # Say what is true: once BB's yearly-list CIRCULAR is on record, BB HAS published; what is late is
+                # its holiday PAGE, which is where the dates are read from (with weekday checks). The old line said
+                # BB posts it 'in late December' beside a notice saying BB had published it (audit A5-08 / A1-11).
+                try:
+                    circ = q("SELECT published_date FROM calendar_notices WHERE status = 'YEARLY_LIST' "
+                             "AND title LIKE :y ORDER BY published_date DESC", y=f"%{cal_max.year + 1}%")
+                except Exception:
+                    s.rollback()
+                    circ = []
+                why = (f"BB published its {cal_max.year + 1} list by circular on {str(circ[0][0])[:10]}; its holiday "
+                       f"page, which the weekly fetch reads, has not posted it yet" if circ else
+                       f"BB posts the next list in late December")
                 add("calendar", f"holiday_calendar reaches only {cal_max} ({ahead} days out) "
                                 f"— coupons and settlements beyond it assume weekends are the "
-                                f"only closures. BB posts the next list in late December",
+                                f"only closures. {why}",
                     "waiting")
 
         # ── did BB change the SHAPE of a page? ──────────────────────────────
