@@ -25,40 +25,42 @@ Findings resting only on those figures (A2-03, A5-12, A3-03's "Δ1W = Δ1M on ev
 | A4-05 | S4 | Liquidity Watch linked `/call-money`, which is a 404; now a guard checks every API-emitted href | fixed 4c7d1c5 |
 | A3-01 | S1 | Securities "Total Outstanding" (1,186k cr) and the "active" counts included 116 matured securities; the live figure is about 871k | fixed 32eff9f |
 | A2-01 | S1 | `/omo/outstanding` ran to today, so the OMO cards read SLF/SDF 0.0k beside a panel reading 622/2,600 | fixed 32eff9f |
-| A3-06 (part) | S5 | T-Bill coupon showed "—%"; now shows "discount" | fixed 32eff9f |
 | A4-03 / A5-11 | S2 | Overview "Securities Auctions" was always empty (`/yields/curve` has no amounts) | fixed c087fb9 |
 | A4-04 / A3-04 / A1-10 | S2 | FX Reserve showed "—" beside a +0.31 chip; now shows the newest month that has reserves (Overview, /macro, ticker) | fixed c087fb9 |
+| A1-07 | S3 | Freshness treated only Fri/Sat as closed and judged by the UTC date (17-Dec after Victory Day would have read "Behind") | fixed 92384bf |
+| A3-02 | S1/S3 | /schedule labelled two opposite signs "Net"; the docstring stated net borrowing's sign backwards | fixed 272f661 |
+| A3-03 / A4-12 | S3 | Curve Δ1W/Δ1M turned "no print that old" into 0 bps | fixed 272f661 |
+| A1-01 / A2-03 / A4-06 / A5-12 | S2 | Pages served the previous visit's data (`revalidate: 300` stale-while-revalidate) | fixed 757129e |
+| A1-08 / A2-07 | S2 | The light run never booked a new auction result into the ladder (08-Dec 5Y read PLANNED) | fixed 604856d |
+| A1-02 / A1-05 / A5-10 (F3) | S2/S3 | Event series read "Current" whenever any run happened; "3×/day" cadence text (refresh is hourly) | fixed 44094cc |
+| A2-02 | S2 | Interbank FX printed by BB on Sat 10-Oct (Thu 08-Oct's figures). Self-heal moved it (bbaea2a), then the hourly re-read of October wrote it back on 09 and 13-Dec. The store now puts a proven closed day on its working day, and self-heal deletes an identical closed-day copy | fixed bbaea2a + df914ed |
+| A5-15 / A3-17 / A3-07 / A5-14 (F5) | S3 | Cash Flows: sukuk + buyback had no column, "kmn" units, mixed perspectives | fixed 701c8c2 |
+| A5-01..05, A5-18..20 | S3 | "Fresh money" for gross dealing; an unsupported causal claim; DRAINING/FLUSH with no neutral state; "cr cr"; raw instrument keys | fixed 515d43d |
+| A1-14 / A3-14 (F2) | S2 | Open tabs never refreshed; 8–9 status pollers per tab (now 1, paused while hidden) | fixed fa4cfa6 |
+| A3-08 / A5-07 / A5-09 | S3 | On-record banner leaked step ids and URLs, was cut at 60 characters, and claimed every item was "explained with evidence" | fixed 38cafc2 |
+| A5-08 / A1-11 | S3 | The 2027 holiday status contradicted itself; it now says the circular is on record but BB's holiday page has not posted the list | fixed ad52c67 (the list loads by itself when the page posts it; the calendar rule fires on 01-Jan if it hasn't) |
+| A1-06 | S3 | `ingested_utc` was re-stamped on every re-read, so "Updated" moved without new data | fixed ab1b57b |
+| A2-04 / A2-05 / A2-11 | S3 | A second "current stock" route (`/api/omo/summary`) removed; "Offered" → "Bids" for bids received; "All Segments (gross)" says it adds notionals | fixed 0b9202e |
+| A5-13 / A5-16 | S3 | OMO flow arrow in a neutral colour; Assured Repo described as the data shows it (overnight to 180 days) | fixed a9fdf2c |
+| A1-13 | S3 | Cash Flows presets counted back from the end of the schedule; Auction Data page links pinned `to=` | fixed d776695 |
+| A3-05 / A4-13 / A1-16 (F6), A3-06, A3-10 (part) | S5 | Numbers formatted in the reader's browser locale (Bengali digits or lakh grouping, hydration mismatch); "5,441" beside "4,377.91" in one column; "—%" for a missing rate; the Liquidity brief stamped in UTC | fixed 68d91c4, e062461. **Partial:** the locale is pinned on all 84 sites, and BB-printed amount columns show 2 dp (checked: none of about 74,000 stored values in them has more than 2 real decimals). Drilldown, schedule, fxmarket and chart tooltips still use `toLocaleString("en-US")`, which drops trailing zeros; see A3-13 |
+| A1-12 / F4 | S3 | "Data integrity: all checks pass" sat beside a feed failing to read BB for 18 days | fixed e062461 |
+| L-01 (found in Phase 5) | S2 | Sukuk notices/prospectuses read as "not served" since 08-Dec, on both machines, for 40 runs (issue #77). BB's real 45 kB page has no table, and its F5 scripts tripped the challenge-word rule. A page carrying the rows we came for is now BB's page | fixed e62690c (live proof: the next clean PC run closes #77) |
 
-## Queue (in order)
+## Queue (not reached, in order)
 
 | id | sev | finding | decision |
 |---|---|---|---|
-| A3-02 | S1/S3 | /schedule labels two opposite signs "Net"; the `schedule_logic` docstring contradicts its code | todo |
-| A3-03 | S3 | Curve Δ1W/Δ1M fallbacks turn "no history" into 0 bps; the ticker's `diff()` shows unknown as unchanged (A4-12). The snapshot semantics themselves (the curve as it stood 7/30 days ago) are correct. | todo |
-| A1-07 | S3 | Freshness treats only Fri/Sat as closed and judges by the UTC date, so 17-Dec (after Victory Day) would read "Behind" and alarm | todo, before 16-Dec |
-| A1-01 / A2-03 / A4-06 / A5-12 | S2 | Page data cached with `revalidate: 300` (stale-while-revalidate): the first view after idle shows the previous visit's data | todo |
-| A1-14 / A3-14 (F2) | S2 | Open tabs never refresh; 7+ status pollers per tab | todo (blueprint first) |
-| A2-02 | S2 | Interbank FX row dated Sat 10-Oct, with a hole on Thu 08-Oct; proof: exchange-rate USD bid/ask/WAR for 08-Oct equals it. Re-date through the repair engine; guardian must not auto-clear while the hole exists. | todo |
-| A1-08 | S2 | The light run never rebuilds the cash-flow ladder (lags up to ~7 h); flows "Current" can never fail | todo |
-| A1-02 | S2 | Event series show "Current" from `checked_recently` (a run happened), not from a run that read rows | todo |
-| A2-07 | S2 | Auction 08-Dec 5Y shows PLANNED although its result is stored | todo |
-| A1-05 / A5-10 (F3) | S3 | "3×/day" is wrong (refresh is hourly); thresholds of 10 h, 14 h, 36 h and 50 min disagree | todo |
-| A1-12 / A3-08 / A5-07 / A5-09 (F4) | S3 | Raw error text and step ids leak; "all checks pass" sits beside an error; banner cut at 60 characters; "explained with evidence" is false for 2 of 3 items | todo |
-| A5-15 / A3-17 / A3-07 / A5-14 (F5) | S3 | Cash Flows "data to 13 Jan 28" (a forward schedule); "kmn" units; KPIs mix the banks' and government's perspective | todo |
-| A1-06 | S3 | `ingested_utc` is overwritten on every re-read, so "Updated" moves without new data | todo |
-| A1-13 | S3 | `/auction-data` and `/auctions` still pin `to=`; Cash Flows presets are anchored to the end of the schedule | todo |
-| A5-01..04, A5-06, A5-18, A5-19 | S3 | Brief and forecast wording: "fresh money" is gross dealing; unsupported causal claim; DRAINING/FLUSH has no neutral state and contradicts the brief; "seven working days" | todo |
-| A5-08 / A1-11 | S3 | 2027 holiday list: two contradictory statements; the list is published (29-Nov) but not loaded | todo (load via the calendar_notices path) |
-| A2-04 | S3 | `/api/omo/summary` is a second "current stock" at today; no caller | todo (delegate to `injection_summary`) |
-| A2-05 | S3 | "Offered" means bids received on Yields but the notified amount on the auction calendar | todo (rename to "Bids") |
-| A2-11 | S3 | "All segments" adds swap notional to spot turnover | todo |
-| A5-13, A5-16, A5-20, A5-21, A5-23, A3-09 | S3/S5 | Colour convention, Assured Repo glossary, raw instrument keys, jargon headers | todo |
-| A4-09 | S3 | Swallowing getters show "Nothing in this window" for a failed call | todo |
-| A4-07 | S3 | Login says "Incorrect password" on 429 or network error; no logout | todo |
-| A3-05 / A4-13 / A1-16 (F6), A3-10, A3-13, A2-10, A5-05 | S5 | 95 `toLocaleString`/`toFixed` sites; date formats; rounding drift; "cr cr" | todo |
-| A3-16 | S5 | Server xlsx dates stored as text; float noise; client exports are raw dumps | todo |
-| A3-12, A4-14 | S6 | Ticker overlap, axis colour; drilldown Prev/Next lands on holidays | todo |
-| A4-10 | S4 | OMO Chrome fallback still uses WebDriver `find_element` (dead since 08-Dec; loud, never succeeds) | todo |
+| A4-09 | S3 | Swallowing getters show "Nothing in this window" for a failed call; Freshness vanishes when the API fails | todo |
+| A4-07 | S3 | Login says "Incorrect password" on 429 or a network error; no logout | todo |
+| A5-06 | S3 | Forecast warning says future days "never will" fill in, then issues desk alerts built from those days | todo |
+| A3-09, A5-21, A5-23 | S3/S5 | "Deals" header is overnight only; raw enums (T_BILL, 3Y_FRTB, CB_REPO); one quantity written three ways | todo |
+| A3-13 | S5 | Rounding drift: parts rounded independently do not add to the total (schedule by product) | todo (one dp per table, or a "figures rounded" note) |
+| A2-10 | S5 | FX Market first KPI prints a bare "0.0500" delta | todo |
+| A3-16 | S5 | Server xlsx: dates stored as text, float noise, "PLANNED" text in a numeric column, cover in UTC | todo |
+| A4-10 | S4 | OMO Chrome fallback still waits with WebDriver `find_element`. Reached only when the no-browser path raises; it then fails loudly and never succeeds | todo (the CDP rewrite, as in bb_session) |
+| A2-02 (rest) | S2 | The guardian must not auto-clear a gap that still exists | todo |
+| A3-12, A4-14 | S6 | Ticker overlap, near-invisible volume axis; drilldown Prev/Next lands on holidays | todo |
 
 ## Pending (needs a BB source or a live check)
 
