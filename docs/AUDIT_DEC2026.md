@@ -33,7 +33,7 @@ Findings resting only on those figures (A2-03, A5-12, A3-03's "Δ1W = Δ1M on ev
 | A1-01 / A2-03 / A4-06 / A5-12 | S2 | Pages served the previous visit's data (`revalidate: 300` stale-while-revalidate) | fixed 757129e |
 | A1-08 / A2-07 | S2 | The light run never booked a new auction result into the ladder (08-Dec 5Y read PLANNED) | fixed 604856d |
 | A1-02 / A1-05 / A5-10 (F3) | S2/S3 | Event series read "Current" whenever any run happened; "3×/day" cadence text (refresh is hourly) | fixed 44094cc |
-| A2-02 | S2 | Interbank FX printed by BB on Sat 10-Oct (Thu 08-Oct's figures). Self-heal moved it (bbaea2a), then the hourly re-read of October wrote it back on 09 and 13-Dec. The store now puts a proven closed day on its working day, and self-heal deletes an identical closed-day copy | fixed bbaea2a + df914ed |
+| A2-02 | S2 | Interbank FX printed by BB on Sat 10-Oct (Thu 08-Oct's figures). Self-heal moved it (bbaea2a), then the hourly re-read of October wrote it back on 09 and 13-Dec. The store now puts a proven closed day on its working day, and self-heal deletes an identical closed-day copy and retires the now-false "BB omitted 08-Oct" record | fixed bbaea2a + df914ed + 47b38da; **live-proven** on the PC run of 14-Dec 16:32 Dhaka (10-Oct gone, 08-Oct holds 3 segments, absence retired). The store-side rule runs when a full run re-reads October |
 | A5-15 / A3-17 / A3-07 / A5-14 (F5) | S3 | Cash Flows: sukuk + buyback had no column, "kmn" units, mixed perspectives | fixed 701c8c2 |
 | A5-01..05, A5-18..20 | S3 | "Fresh money" for gross dealing; an unsupported causal claim; DRAINING/FLUSH with no neutral state; "cr cr"; raw instrument keys | fixed 515d43d |
 | A1-14 / A3-14 (F2) | S2 | Open tabs never refreshed; 8–9 status pollers per tab (now 1, paused while hidden) | fixed fa4cfa6 |
@@ -45,7 +45,15 @@ Findings resting only on those figures (A2-03, A5-12, A3-03's "Δ1W = Δ1M on ev
 | A1-13 | S3 | Cash Flows presets counted back from the end of the schedule; Auction Data page links pinned `to=` | fixed d776695 |
 | A3-05 / A4-13 / A1-16 (F6), A3-06, A3-10 (part) | S5 | Numbers formatted in the reader's browser locale (Bengali digits or lakh grouping, hydration mismatch); "5,441" beside "4,377.91" in one column; "—%" for a missing rate; the Liquidity brief stamped in UTC | fixed 68d91c4, e062461. **Partial:** the locale is pinned on all 84 sites, and BB-printed amount columns show 2 dp (checked: none of about 74,000 stored values in them has more than 2 real decimals). Drilldown, schedule, fxmarket and chart tooltips still use `toLocaleString("en-US")`, which drops trailing zeros; see A3-13 |
 | A1-12 / F4 | S3 | "Data integrity: all checks pass" sat beside a feed failing to read BB for 18 days | fixed e062461 |
-| L-01 (found in Phase 5) | S2 | Sukuk notices/prospectuses read as "not served" since 08-Dec, on both machines, for 40 runs (issue #77). BB's real 45 kB page has no table, and its F5 scripts tripped the challenge-word rule. A page carrying the rows we came for is now BB's page | fixed e62690c (live proof: the next clean PC run closes #77) |
+| L-01 (found in Phase 5) | S2 | Sukuk notices/prospectuses read as "not served" since 08-Dec, on both machines, for 40 runs (issue #77). BB's real 45 kB page has no table, and its F5 scripts tripped the challenge-word rule. A page carrying the rows we came for is now BB's page | fixed e62690c; **pending live proof**: sukuk is read only in full runs, and #77 closes after the first clean PC full run (19:00 Dhaka, 14-Dec) |
+
+**Phase 5 verification (14-Dec).**
+- Done:
+  - `validate.py`: ok, 0 issues.
+  - `audit.py --window 180`: 0 defects, 6 waiting.
+  - Every dataset's latest date: deployed `/api/meta/status` = DB.
+  - Vercel builds green for every commit.
+- **Not done:** the clean re-capture of the rendered pages. That page-level check is the one that would have caught the original call-money table, so it is owed. The pages now render per request from the same uncached API (757129e), but that is reasoning, not an observation.
 
 ## Queue (not reached, in order)
 
