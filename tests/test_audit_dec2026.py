@@ -242,9 +242,45 @@ class TestInterbankFxPrintedOnAClosedDay:
 
     def test_it_never_lands_on_a_day_that_already_holds_rows(self):
         from engines.repair import self_heal
-        s = self._setup(target_taken=True)
+        from db import InterbankFx
+        s = self._setup(target_taken=True)                # 08-Oct holds OTHER figures: neither move nor delete
         rep = self_heal(s); s.commit()
-        assert not rep["repaired"].get("interbank-fx-date")
+        assert not rep["repaired"].get("interbank-fx-date") and not rep["repaired"].get("interbank-fx-duplicate")
+        assert s.query(InterbankFx).filter(InterbankFx.trade_date == datetime.date(2026, 10, 10)).count() == 2
+
+    def test_a_phantom_written_back_beside_its_moved_day_is_deleted(self):
+        # Production 09 and 13-Dec: the move happened, then the hourly re-read of October wrote 10-Oct back, and the
+        # 'target holds rows' rule left both on the FX Market page. Identical figures on every segment prove the copy.
+        from engines.repair import self_heal
+        from db import InterbankFx
+        s = self._setup()
+        self_heal(s); s.commit()                          # first heal: 10-Oct -> 08-Oct
+        s.add(InterbankFx(trade_date=datetime.date(2026, 10, 10), segment="SPOT", num_deals=46, volume_usd_mn=152.0,
+                          low_rate=123.10, high_rate=123.22, war_rate=123.16))
+        s.add(InterbankFx(trade_date=datetime.date(2026, 10, 10), segment="SWAP", num_deals=3, volume_usd_mn=20.0))
+        s.commit()                                        # BB's re-read writes the phantom back
+        rep = self_heal(s); s.commit()
+        assert rep["repaired"].get("interbank-fx-duplicate") == 2, rep
+        assert {(r.trade_date, r.segment) for r in s.query(InterbankFx).all()} == {
+            (datetime.date(2026, 10, 8), "SPOT"), (datetime.date(2026, 10, 8), "SWAP")}
+
+    def test_the_hourly_read_stores_a_proven_closed_day_on_its_working_day(self):
+        # The cause of the rewrite: the store wrote BB's printed date. Now the proven day lands on 08-Oct, a page that
+        # also prints 08-Oct with the same figures loses the Saturday copy, and an unproven closed day stays as printed.
+        from engines.repair import interbank_rows_on_open_days
+        D = datetime.date
+        s = self._setup()
+        spot = dict(segment="SPOT", num_deals=46, volume_usd_mn=152.0, low_rate=123.10, high_rate=123.22, war_rate=123.16)
+        swap = dict(segment="SWAP", num_deals=3, volume_usd_mn=20.0, low_rate=None, high_rate=None, war_rate=None)
+        page = [dict(spot, trade_date=D(2026, 10, 10)), dict(swap, trade_date=D(2026, 10, 10))]
+        rows, notes = interbank_rows_on_open_days(s, page)
+        assert {r["trade_date"] for r in rows} == {D(2026, 10, 8)} and len(rows) == 2 and notes
+        both = page + [dict(spot, trade_date=D(2026, 10, 8)), dict(swap, trade_date=D(2026, 10, 8))]
+        rows, _ = interbank_rows_on_open_days(s, both)
+        assert sorted(r["trade_date"] for r in rows) == [D(2026, 10, 8)] * 2
+        odd = [dict(spot, trade_date=D(2026, 10, 10), war_rate=123.50)]     # the exchange-rate page disagrees
+        rows, notes = interbank_rows_on_open_days(s, odd)
+        assert rows[0]["trade_date"] == D(2026, 10, 10) and not notes
 
 
 def test_cash_flows_columns_add_up_and_read_in_crore():

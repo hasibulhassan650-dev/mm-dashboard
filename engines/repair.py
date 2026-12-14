@@ -35,6 +35,56 @@ def _last_working_day_on_or_before(d: datetime.date) -> datetime.date:
     return calendar_utils.previous_working_day(d + datetime.timedelta(days=1))
 
 
+def interbank_closed_day_target(session, trade_date, low, high, war):
+    """The working day an interbank-FX day BB printed on a CLOSED day belongs to, or None.
+
+    Proven, never inferred: the exchange-rate page's USD bid/ask/WAR for the working day before must equal the printed
+    spot low/high/WAR (both BB pages quote the same market). An open day, or no such proof, gives None."""
+    if calendar_utils.is_working_day(trade_date):
+        return None
+    want = calendar_utils.previous_working_day(trade_date)
+    usd = session.query(FxRateDaily).filter(FxRateDaily.rate_date == want, FxRateDaily.currency == "USD").first()
+    same = lambda a, b: a is not None and b is not None and abs(a - b) < 0.005
+    if usd is None or not (same(usd.bid_rate, low) and same(usd.ask_rate, high) and same(usd.war_rate, war)):
+        return None
+    return want
+
+
+def _ibfx_day(rows):
+    """One printed interbank day as {segment: figures}, for an identical-day comparison."""
+    g = (lambda r, k: r.get(k)) if rows and isinstance(rows[0], dict) else getattr
+    rnd = lambda v: None if v is None or v != v else round(float(v), 4)
+    return {g(r, "segment"): (g(r, "num_deals"), rnd(g(r, "volume_usd_mn")), rnd(g(r, "high_rate")),
+                              rnd(g(r, "low_rate")), rnd(g(r, "war_rate"))) for r in rows}
+
+
+def interbank_rows_on_open_days(session, rows: list) -> tuple:
+    """BB's interbank page prints the odd day on a CLOSED day (Sat 10-Oct-2026 carried Thu 08-Oct's figures). The
+    self-heal moved it, and the next hourly re-read of that month wrote the phantom straight back. So the page's rows are
+    put right before they are stored: a closed-day day PROVEN (interbank_closed_day_target) to be the working day before
+    is stored on that day, or dropped when the page also prints that day with the same figures. Anything unproven is
+    kept as printed, for the integrity check to raise. Returns (rows, notes)."""
+    by_date: dict = {}
+    for r in rows:
+        by_date.setdefault(r["trade_date"], []).append(r)
+    out, notes = [], []
+    for d, rs in by_date.items():
+        spot = next((r for r in rs if r.get("segment") == "SPOT"), None)
+        want = interbank_closed_day_target(session, d, spot.get("low_rate"), spot.get("high_rate"),
+                                           spot.get("war_rate")) if spot else None
+        if want is None:
+            out.extend(rs)
+        elif want in by_date:
+            if _ibfx_day(by_date[want]) == _ibfx_day(rs):
+                notes.append(f"{d} dropped: BB printed {want}'s figures on it as well")
+            else:
+                out.extend(rs)
+        else:
+            out.extend({**r, "trade_date": want} for r in rs)
+            notes.append(f"{d} stored on {want} (exchange-rate page USD proves it)")
+    return out, notes
+
+
 def self_heal(session, limit_log: int = 40) -> dict:
     """Repair what can be derived with certainty. Returns a report dict."""
     repaired: dict = {}
@@ -192,22 +242,27 @@ def self_heal(session, limit_log: int = 40) -> dict:
         try:
             if calendar_utils.is_working_day(r.trade_date):
                 continue
-            want = calendar_utils.previous_working_day(r.trade_date)
-            usd = session.query(FxRateDaily).filter(FxRateDaily.rate_date == want,
-                                                    FxRateDaily.currency == "USD").first()
-            same = lambda a, b: a is not None and b is not None and abs(a - b) < 0.005
-            if usd is None or not (same(usd.bid_rate, r.low_rate) and same(usd.ask_rate, r.high_rate)
-                                   and same(usd.war_rate, r.war_rate)):
+            want = interbank_closed_day_target(session, r.trade_date, r.low_rate, r.high_rate, r.war_rate)
+            if want is None:
                 skipped.append(f"interbank fx {r.trade_date} is not a working day and the exchange-rate page does not "
-                               f"prove it belongs on {want}")
+                               f"prove which working day it belongs to")
                 continue
             day = session.query(InterbankFx).filter(InterbankFx.trade_date == r.trade_date).all()
-            if session.query(InterbankFx).filter(InterbankFx.trade_date == want).first() is not None:
-                skipped.append(f"interbank fx {r.trade_date}: proven to be {want}, but {want} already holds rows")
+            held = session.query(InterbankFx).filter(InterbankFx.trade_date == want).all()
+            if held:
+                # The move already happened once and BB's re-read wrote the phantom back (10-Oct on 09/13-Dec): the
+                # closed day is a proven copy of the held day only when every segment's figures are the same.
+                if _ibfx_day(held) == _ibfx_day(day):
+                    for x in day:
+                        _did("interbank-fx-duplicate", f"{x.segment} {x.trade_date} deleted: the same figures are "
+                                                       f"stored on {want}, which the exchange-rate page proves")
+                        session.delete(x)
+                else:
+                    skipped.append(f"interbank fx {r.trade_date}: proven to be {want}, but {want} holds other figures")
                 continue
             for x in day:                       # the whole printed day moves: spot, forward and swap
-                _did("interbank-fx-date", f"{x.segment} {x.trade_date} → {want} (USD {usd.bid_rate}/{usd.ask_rate} "
-                                          f"WAR {usd.war_rate} on the exchange-rate page)")
+                _did("interbank-fx-date", f"{x.segment} {x.trade_date} → {want} (proven by the exchange-rate "
+                                          f"page's USD bid/ask/WAR)")
                 x.trade_date = want
         except Exception as exc:
             skipped.append(f"interbank fx {r.trade_date}: {exc}")

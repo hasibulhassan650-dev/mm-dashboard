@@ -626,6 +626,14 @@ def _run():
         for r in rows_fx:
             r["ingested_utc"] = now_utc
         session = get_session()
+        # A day BB printed on a closed day goes on the working day the exchange-rate page proves, or the next re-read
+        # of that month writes the phantom back after the self-heal moved it (Sat 10-Oct-2026, rewritten 09 and 13-Dec).
+        from engines.pipeline import _load_holidays as _lh
+        from engines.repair import interbank_rows_on_open_days
+        _lh(session)
+        rows_fx, _moved = interbank_rows_on_open_days(session, rows_fx)
+        for _n in _moved:
+            log.info("Interbank FX: %s", _n)
         st = replace_daily_rows(session, InterbankFx, rows_fx, ("segment",))
         note_step("interbank_fx", len(rows_fx), _stored(st), len(st.get("rejected", [])))
         if rejected_error("interbank_fx", st):
