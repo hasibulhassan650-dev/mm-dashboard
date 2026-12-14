@@ -259,10 +259,15 @@ class TestInterbankFxPrintedOnAClosedDay:
                           low_rate=123.10, high_rate=123.22, war_rate=123.16))
         s.add(InterbankFx(trade_date=datetime.date(2026, 10, 10), segment="SWAP", num_deals=3, volume_usd_mn=20.0))
         s.commit()                                        # BB's re-read writes the phantom back
+        from db import DataAbsence                        # recorded 09-Dec: "BB's page ... carries no row ... nor do we"
+        s.add(DataAbsence(dataset="fxmarket", absent_date=datetime.date(2026, 10, 8), kind="bb_omission",
+                          reason="carries no row for this working day and nor do we"))
+        s.commit()
         rep = self_heal(s); s.commit()
         assert rep["repaired"].get("interbank-fx-duplicate") == 2, rep
         assert {(r.trade_date, r.segment) for r in s.query(InterbankFx).all()} == {
             (datetime.date(2026, 10, 8), "SPOT"), (datetime.date(2026, 10, 8), "SWAP")}
+        assert s.query(DataAbsence).count() == 0         # a 'BB omitted 08-Oct' record is false once 08-Oct is proven
 
     def test_the_hourly_read_stores_a_proven_closed_day_on_its_working_day(self):
         # The cause of the rewrite: the store wrote BB's printed date. Now the proven day lands on 08-Oct, a page that

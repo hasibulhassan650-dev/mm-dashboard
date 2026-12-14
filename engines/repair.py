@@ -237,7 +237,16 @@ def self_heal(session, limit_log: int = 40) -> dict:
     # row: the hole and the phantom both sat in the FX Market page for two months (audit A2-02). The re-date is proven,
     # never inferred: the exchange-rate page's USD bid/ask/WAR for the target day must equal the row's low/high/WAR (the
     # two BB pages quote the same market). No proof, or a target day already holding that segment: report, leave alone.
-    from db import InterbankFx
+    from db import InterbankFx, DataAbsence
+
+    def _retire_ibfx_omission(day):
+        # A 'BB omitted this day' record for the day the proof just filled is false from now on: its own reason says
+        # "carries no row for this working day and nor do we" (08-Oct-2026, recorded 09-Dec). Only bb_omission goes;
+        # a 'lost' record is about OUR history and stays.
+        for a in session.query(DataAbsence).filter_by(dataset="fxmarket", absent_date=day, kind="bb_omission").all():
+            _did("interbank-fx-absence-retired", f"fxmarket {day}: not omitted, BB printed it under a closed day after it")
+            session.delete(a)
+
     for r in session.query(InterbankFx).filter(InterbankFx.segment == "SPOT").all():
         try:
             if calendar_utils.is_working_day(r.trade_date):
@@ -257,6 +266,7 @@ def self_heal(session, limit_log: int = 40) -> dict:
                         _did("interbank-fx-duplicate", f"{x.segment} {x.trade_date} deleted: the same figures are "
                                                        f"stored on {want}, which the exchange-rate page proves")
                         session.delete(x)
+                    _retire_ibfx_omission(want)
                 else:
                     skipped.append(f"interbank fx {r.trade_date}: proven to be {want}, but {want} holds other figures")
                 continue
@@ -264,6 +274,7 @@ def self_heal(session, limit_log: int = 40) -> dict:
                 _did("interbank-fx-date", f"{x.segment} {x.trade_date} → {want} (proven by the exchange-rate "
                                           f"page's USD bid/ask/WAR)")
                 x.trade_date = want
+            _retire_ibfx_omission(want)
         except Exception as exc:
             skipped.append(f"interbank fx {r.trade_date}: {exc}")
 
