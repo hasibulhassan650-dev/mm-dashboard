@@ -304,3 +304,50 @@ def test_the_slow_f5_sources_are_read_in_full_runs_not_every_hour():
         assert "if LIGHT:" in block, marker
     wf = open(os.path.join(_ROOT, ".github", "workflows", "full_refresh.yml"), encoding="utf-8").read()
     assert "FETCH_MODE" not in wf or 'FETCH_MODE: "light"' not in wf, "the full run must not be light"
+
+
+class TestARealDocumentPageWithF5ScriptsIsRead:
+    """From 08-Dec-2026 BB's real sukuk notice/prospectus pages (45 kB, full site navigation, `row-data` rows, no table)
+    were judged 'not served' on every run on both machines for six days: a page without a table is judged by challenge
+    words alone, and BB's own pages now carry F5's scripts. A page that carries the rows we came for is BB's page."""
+
+    def _real(self, name):
+        tspd = '<script type="text/javascript" src="/TSPD/08a1b2c3d4?type=7"></script>'
+        nav = "<nav>About us Department and Offices Vision and Mission Organogram/hierarchy</nav>" * 200
+        return "<html><head>" + tspd + "</head><body>" + nav + _read(name) + "</body></html>"
+
+    def test_the_rows_we_came_for_outrank_a_challenge_word(self):
+        from fetchers.bb_health import looks_blocked_page, blocked_why
+        page = self._real("bgis_notices.html")
+        assert looks_blocked_page(page)                    # the trap: no table + 'tspd' in BB's own page
+        assert "tspd" in blocked_why(page)                 # ... and the log now says which signal fired
+        assert not looks_blocked_page(page, "row-data")
+
+    def test_a_challenge_page_is_still_a_challenge(self):
+        from fetchers.bb_health import looks_blocked_page
+        challenge = "<html>" + "x" * 30000 + "Please enable JavaScript. Your support ID is: 123</html>"
+        assert looks_blocked_page(challenge, "row-data")
+
+    def test_the_fetch_reads_both_document_pages(self, monkeypatch):
+        import curl_cffi.requests as cr
+        from fetchers import bb_session
+        monkeypatch.setattr(bb_session, "get_f5_cookies",       # a test never launches a browser
+                            lambda *a, **k: (_ for _ in ()).throw(bb_session.F5Unavailable("no browser")))
+        pages = {"auc_notice_sukuk": self._real("bgis_notices.html"),
+                 "prospectus_sukuk": self._real("bgis_prospectus.html"),
+                 "sukukoutstanding": _read("bgis_outstanding.html") + " " * 20000}
+
+        class R:
+            status_code = 200
+
+            def __init__(self, url):
+                self.url = url
+                self.text = next(v for k, v in pages.items() if k in url)
+
+            def raise_for_status(self):
+                pass
+        monkeypatch.setattr(cr, "get", lambda url, *a, **k: R(url))
+        out = S.fetch_sukuk()
+        assert not [e for e in out["errors"] if "not served" in e], out["errors"]
+        kinds = {d["kind"] for d in out["documents"]}
+        assert kinds == {"NOTICE", "PROSPECTUS"} and len(out["documents"]) >= 10

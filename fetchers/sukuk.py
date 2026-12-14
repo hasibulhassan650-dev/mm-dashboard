@@ -31,6 +31,7 @@ _BASE = "https://www.bb.org.bd/en/index.php/monetaryactivity/"
 OUTSTANDING_URL = _BASE + "sukukoutstanding/1"
 DOC_PAGES = (("NOTICE", _BASE + "auc_notice_sukuk"),
              ("PROSPECTUS", _BASE + "prospectus_sukuk"))
+DOC_ROW = "row-data"        # what parse_documents reads: a page carrying it is BB's page, not a block page
 
 
 def _num(s: str) -> Optional[float]:
@@ -157,19 +158,20 @@ def fetch_sukuk() -> dict:
 
     out = {"outstanding": [], "documents": [], "refused": {}, "errors": [], "meta": None}
 
-    from fetchers.bb_health import describe_page, looks_blocked_page as looks_blocked
+    from fetchers.bb_health import blocked_why, describe_page, looks_blocked_page as looks_blocked
     shared = {"cookies": None}
 
-    def get(url):
+    def get(url, content=None):
         r = cr.get(url, impersonate="chrome", timeout=30)
         check_response(r)           # BB's maintenance page is named as such
         page = r.text or ""
-        if looks_blocked(page):
+        if looks_blocked(page, content):
             # A datacenter address is served F5's "Please enable JavaScript" challenge instead of
             # the page. Clear it once with a real browser and reuse its cookies for every page.
             try:
                 from fetchers.bb_session import fetch_via_chrome
-                page, shared["cookies"] = fetch_via_chrome(url, cookies=shared["cookies"])
+                page, shared["cookies"] = fetch_via_chrome(url, wait_selector=f"div.{content}" if content else "table",
+                                                             cookies=shared["cookies"])
             except Exception as exc:
                 log.warning("sukuk: Chrome fallback failed for %s: %s", url, type(exc).__name__)
         return page
@@ -177,7 +179,7 @@ def fetch_sukuk() -> dict:
     try:
         page = get(OUTSTANDING_URL)
         if looks_blocked(page):
-            out["errors"].append(f"sukuk outstanding: page not served - {describe_page(page)}")
+            out["errors"].append(f"sukuk outstanding: page not served ({blocked_why(page)}) - {describe_page(page)}")
             out["meta"] = SW.fingerprint("sukuk_outstanding", OUTSTANDING_URL,
                                          transport_error=f"block page: {describe_page(page)}")
             page = None
@@ -194,9 +196,9 @@ def fetch_sukuk() -> dict:
 
     for kind, url in DOC_PAGES:
         try:
-            page = get(url)
-            if looks_blocked(page):
-                out["errors"].append(f"sukuk {kind.lower()}s: page not served - {describe_page(page)}")
+            page = get(url, DOC_ROW)
+            if looks_blocked(page, DOC_ROW):
+                out["errors"].append(f"sukuk {kind.lower()}s: page not served ({blocked_why(page)}) - {describe_page(page)}")
                 continue
             d = parse_documents(page, kind)
             out["documents"].extend(d["rows"])

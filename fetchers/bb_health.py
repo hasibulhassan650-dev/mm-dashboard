@@ -112,16 +112,30 @@ _BLOCK_MARKERS = ("request rejected", "support id", "captcha", "enable javascrip
                   "human visitor", "incapsula", "tspd", "just a moment", "attention required")
 
 
-def looks_blocked_page(html: Optional[str]) -> bool:
+def looks_blocked_page(html: Optional[str], content: Optional[str] = None) -> bool:
     """A 200 with no table that is a block/challenge page rather than BB's own content.
 
     Two signals, either is enough: a few kilobytes of body (a real BB page is tens of kB), or
     the vocabulary of a bot challenge. A genuine restructure of a real page - big, no challenge
-    wording - is NOT matched, so it is still reported as BB changing its page."""
-    if not html or "<table" in html.lower():
+    wording - is NOT matched, so it is still reported as BB changing its page.
+
+    `content` is the mark of what the caller came for (the sukuk notice/prospectus pages list
+    `row-data` divs, not a table). A page carrying it is BB's page whatever else it holds: since
+    08-Dec-2026 BB's real 45 kB sukuk pages, full site navigation and all, were read as 'not
+    served' on every run, on both machines, for six days."""
+    if not html or "<table" in html.lower() or (content and content in html):
         return False
     low = html.lower()
     return len(html) < 15000 or any(m in low for m in _BLOCK_MARKERS)
+
+
+def blocked_why(html: Optional[str]) -> str:
+    """Which signal looks_blocked_page acted on, so a 'not served' line says why it was judged so."""
+    low = (html or "").lower()
+    hits = [m for m in _BLOCK_MARKERS if m in low]
+    if len(html or "") < 15000:
+        hits.insert(0, "under 15 kB")
+    return ", ".join(hits) or "no signal"
 
 
 def describe_page(html: Optional[str], n: int = 160) -> str:
