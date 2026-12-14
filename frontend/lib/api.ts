@@ -330,6 +330,8 @@ export interface DataHealth {
   issue_count?: number;
   issues?: string[];
   by_table?: Record<string, number>;
+  /** Steps failing to READ BB right now (engines/step_ledger.open_failures), recorded with the verdict. */
+  open_failures?: { step: string; class: string; machine?: string; attempts?: number; first_failed_utc?: string; owner_action?: string }[] | null;
 }
 export interface ExportEntry {
   key: string;

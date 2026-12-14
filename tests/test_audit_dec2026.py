@@ -362,11 +362,13 @@ def test_every_number_on_the_site_is_grouped_one_way_whatever_the_readers_browse
     # A3-05 / F6: a bare toLocaleString() formats in the VIEWER's locale. A bn-BD browser printed Bengali digits or
     # lakh grouping "5,44,100" while the server rendered "544,100" (hydration mismatch), and it dropped trailing
     # zeros so one column read "5,310.9" beside "4,377.91". lib/format.ts pins en-US; nothing may bypass that.
+    # Date/Time locale methods are banned outright: even pinned to en-US they render in the server's zone (UTC on
+    # Vercel), which is the A3-10 bug; lib/format.ts's fmtDate/fmtDateTime convert to Dhaka.
     bad = []
     for p, src in _front_sources():
         for i, line in enumerate(src.splitlines(), 1):
-            for m in re.finditer(r"\.toLocale(?:Date|Time)?String\(([^)]*)", line):
-                if not m.group(1).startswith('"en-US"'):
+            for m in re.finditer(r"\.toLocale(Date|Time)?String\(([^)]*)", line):
+                if m.group(1) or not m.group(2).startswith('"en-US"'):
                     bad.append(f"{p.relative_to(FRONT)}:{i}")
     assert not bad, f"format through lib/format.ts or pin \"en-US\": {bad}"
 
@@ -389,3 +391,13 @@ def test_the_liquidity_brief_is_stamped_in_dhaka_time():
     # A3-10: the stamp was rendered on Vercel in UTC ("3:37 PM" when Dhaka read 21:37) while every other stamp says UTC+6.
     src = (FRONT / "components" / "LiquidityInsights.tsx").read_text(encoding="utf-8")
     assert "fmtDateTime(data.brief.generated_utc)" in src
+
+
+def test_the_status_panel_never_says_all_checks_pass_while_a_feed_is_failing_to_read():
+    # A1-12 / F4: the panel read "Data integrity: all checks pass" while the sukuk step had failed to read BB for
+    # 18 days (an open failure outside the daily steps, so not an integrity defect). The tick must be earned.
+    src = (FRONT / "components" / "terminal" / "UpdateStatus.tsx").read_text(encoding="utf-8")
+    i_fail = src.index("s.data_health.ok && (s.data_health.open_failures ?? []).length > 0 ?")
+    i_tick = src.index("Data integrity: all checks pass")
+    assert i_fail < i_tick, "the open-failure branch must be tested before the green tick"
+    assert "open_failures?:" in (FRONT / "lib" / "api.ts").read_text(encoding="utf-8")

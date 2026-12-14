@@ -75,7 +75,16 @@ export default function UpdateStatus() {
             </p>
 
             {s?.data_health && (
-              s.data_health.ok ? (
+              // A1-12 / F4: 'all checks pass' sat beside a feed that had not read BB for 18 days. The tick is earned
+              // only when the stored data passes AND no step is failing to read; otherwise the failing feeds are named.
+              s.data_health.ok && (s.data_health.open_failures ?? []).length > 0 ? (
+                <div style={{ fontSize: 11.5, color: "var(--warn)", marginBottom: 10 }}>
+                  ⚠ Data integrity: stored data passes its checks, but{" "}
+                  <b>{s.data_health.open_failures!.map((f) => f.step).join(", ")}</b>{" "}
+                  {s.data_health.open_failures!.length === 1 ? "is" : "are"} failing to read Bangladesh Bank
+                  {s.data_health.open_failures![0].first_failed_utc ? ` (since ${fmtDate(s.data_health.open_failures![0].first_failed_utc)})` : ""}
+                </div>
+              ) : s.data_health.ok ? (
                 <div style={{ fontSize: 11.5, color: "var(--pos)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
                   <span style={{ width: 14, height: 14, borderRadius: "50%", background: "color-mix(in oklab, var(--pos) 20%, transparent)", display: "grid", placeItems: "center", fontSize: 9 }}>✓</span>
                   Data integrity: all checks pass
