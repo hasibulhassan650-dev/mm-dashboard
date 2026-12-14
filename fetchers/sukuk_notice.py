@@ -30,6 +30,18 @@ _RENT = re.compile(r"(\d[\d,]*\.\d+)\s*\S+\s+UvKv\s+hv\s+evwl\S+\s+(\d+(?:\.\d+)
 _AUCTION = re.compile(r"AvMvgx\s+" + _DATE)
 _MATURITY = re.compile(r"hvi\s+\S+\s+ZvwiL\s+" + _DATE)
 _SERIES = re.compile(r"(\d+)(?:st|nd|rd|th)\b", re.I)
+_RESULT = re.compile(r"\bIssuance\s+of\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)\b.*?\b(\d+)\s*Days?\b", re.I)
+
+
+def result_release(title: str) -> Optional[tuple]:
+    """(series_no, tenor_days) when the title is BB's RESULT release for an auction ('Press Release on the Issuance of
+    2nd Short-Term ... Sukuk (BGIS)-182 Days (Oversubscription of approximately 10.09 Times)'), else None.
+
+    Why: the result comes out on the auction day, after the announcement, and prints the bids, not the rent and maturity
+    an announcement carries. Read as an announcement it is refused on every run (pr14422 failed the sukuk step 33 times
+    from 09-Dec-2026), so it is matched to the stored announcement instead (engines.pipeline.read_sukuk_notices)."""
+    m = _RESULT.search(title or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
 
 
 def _month(word: str) -> Optional[int]:

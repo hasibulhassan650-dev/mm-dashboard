@@ -40,6 +40,53 @@ def test_a_different_kind_of_release_is_refused_not_forced_into_the_shape():
     assert parse_sukuk_notice("Press release on something else", "pr1")["row"] is None
 
 
+RESULT_TITLE = ("Press Release on the Issuance of 2nd Short-Term Bangladesh Government Investment Sukuk (BGIS)-182 Days "
+                "(Oversubscription of approximately 10.09 Times)")
+RESULT_TEXT = (pathlib.Path(__file__).parent / "fixtures" / "sukuk_result_pr14422.txt").read_text(encoding="utf-8")
+
+
+class TestBbsResultReleaseIsNotAnAnnouncement:
+    """BB's result release (pr14422, 01-Dec-2026) prints the bids, not the rent and maturity an announcement carries, so
+    the announcement parser refuses it. Read as an announcement it failed the sukuk step on every run from 09-Dec; it must
+    instead be matched to the announcement we hold, and still be reported when we hold none (an unannounced auction)."""
+
+    def _session(self, with_announcement):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        import db as dbmod
+        eng = create_engine("sqlite:///:memory:")
+        dbmod.Base.metadata.create_all(eng)
+        s = sessionmaker(bind=eng)()
+        for serial, pub, title, body in (("pr14384", D(2026, 11, 12), TITLE, TEXT),
+                                         ("pr14422", D(2026, 12, 1), RESULT_TITLE, RESULT_TEXT)):
+            s.add(dbmod.PressRelease(serial=serial, published_date=pub, title=title, url="u", category="SUKUK",
+                                     body_text=body, body_fetched_utc=datetime.datetime(2026, 12, 9)))
+        if with_announcement:
+            s.add(dbmod.SukukAuction(**parse_sukuk_notice(TEXT, "pr14384", TITLE, "u")["row"]))
+        s.commit()
+        return s, dbmod
+
+    def test_the_title_names_the_series_and_tenor_and_an_announcement_is_not_a_result(self):
+        from fetchers.sukuk_notice import result_release
+        assert result_release(RESULT_TITLE) == (2, 182)
+        assert result_release(TITLE) is None
+        assert parse_sukuk_notice(RESULT_TEXT, "pr14422", RESULT_TITLE)["row"] is None   # the shape really differs
+
+    def test_a_result_for_an_auction_we_hold_is_accounted_for_and_stores_nothing(self):
+        from engines.pipeline import read_sukuk_notices
+        s, dbmod = self._session(with_announcement=True)
+        out = read_sukuk_notices(s, datetime.datetime(2026, 12, 14))
+        assert out == {"added": 0, "errors": []}
+        assert s.query(dbmod.SukukAuction).count() == 1                  # never a second row for one auction
+
+    def test_a_result_for_an_auction_we_never_saw_announced_is_reported(self):
+        from engines.pipeline import read_sukuk_notices
+        s, dbmod = self._session(with_announcement=False)
+        s.query(dbmod.PressRelease).filter_by(serial="pr14384").delete(); s.commit()
+        out = read_sukuk_notices(s, datetime.datetime(2026, 12, 14))
+        assert len(out["errors"]) == 1 and "pr14422" in out["errors"][0] and "never saw announced" in out["errors"][0]
+
+
 def test_the_api_shows_where_each_announcement_stands():
     import importlib.util
     from sqlalchemy import create_engine

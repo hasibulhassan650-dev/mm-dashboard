@@ -1672,18 +1672,34 @@ def store_press_bodies(session, now, categories=BODY_CATEGORIES, limit: int = 6)
 def read_sukuk_notices(session, now, limit: int = 10) -> dict:
     """Parse each sukuk press release whose text we hold and whose auction we have not yet stored (BB's sukuk page lists
     an issue only after it settles). A release that will not parse, or whose figures disagree, is REPORTED (an error line
-    naming the serial and why), never stored half-read."""
+    naming the serial and why), never stored half-read.
+
+    BB's RESULT release for an auction is not an announcement: it is accounted for when the announcement of that auction
+    (same series and tenor, auction on or up to 7 days before the result was published) is stored, and REPORTED when it
+    is not, because then BB held an auction we never saw announced."""
     from sqlalchemy import text as _t
-    from fetchers.sukuk_notice import parse_sukuk_notice
+    from fetchers.sukuk_notice import parse_sukuk_notice, result_release
     out = {"added": 0, "errors": []}
     got = store_press_bodies(session, now, categories=("SUKUK",), limit=limit)
     out["errors"] += [e.replace("press_bodies", "sukuk_notice", 1) for e in got["errors"]]
     pending = session.execute(_t(
-        "SELECT p.serial, p.title, p.url, p.body_text FROM press_releases p WHERE p.category = 'SUKUK' AND "
-        "p.body_text IS NOT NULL AND p.body_text <> '' AND NOT EXISTS "
+        "SELECT p.serial, p.title, p.url, p.body_text, p.published_date FROM press_releases p WHERE p.category = 'SUKUK' "
+        "AND p.body_text IS NOT NULL AND p.body_text <> '' AND NOT EXISTS "
         "(SELECT 1 FROM sukuk_auctions a WHERE a.source_serial = p.serial) ORDER BY p.published_date DESC LIMIT :n"),
         {"n": limit}).fetchall()
-    for serial, title, url, body in pending:
+    for serial, title, url, body, published in pending:
+        result = result_release(title or "")
+        if result:
+            series, days = result
+            if isinstance(published, str):      # SQLite hands raw-SQL dates back as strings
+                published = datetime.date.fromisoformat(published[:10])
+            held = published is not None and session.execute(_t(
+                "SELECT 1 FROM sukuk_auctions WHERE series_no = :s AND tenor_days = :d AND auction_date BETWEEN :lo AND :hi"),
+                {"s": series, "d": days, "lo": published - datetime.timedelta(days=7), "hi": published}).first()
+            if not held:
+                out["errors"].append(f"sukuk_notice {serial}: BB's result of sukuk series {series} ({days} days, published "
+                                     f"{published}) matches no stored announcement - an auction we never saw announced")
+            continue
         rep = parse_sukuk_notice(body, serial, title or "", url)
         if rep["row"] is None:
             out["errors"].append(f"sukuk_notice {serial}: refused - {rep['refused']}")
