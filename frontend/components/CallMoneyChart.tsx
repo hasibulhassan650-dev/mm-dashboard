@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, ReferenceLine,
 } from "recharts";
 import { CallMoneyDailySummary } from "@/lib/api";
-import { fmtDateShort, fmtCrore, fmtPct, axisNum } from "@/lib/format";
+import { fmtDateShort, fmtCrore, fmtPct, axisNum, axisK } from "@/lib/format";
 
 export interface Corridor { repo: number | null; sdf: number | null; slf: number | null }
 
@@ -78,7 +78,7 @@ export default function CallMoneyChart({ data, corridor }: { data: CallMoneyDail
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
           <YAxis yAxisId="rate" domain={[yMin, yMax]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `${axisNum(v)}%`} width={42} />
-          <YAxis yAxisId="vol" orientation="right" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} width={40} />
+          <YAxis yAxisId="vol" orientation="right" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={axisK} width={40} />
           <Tooltip content={<CMTooltip />} />
           {showCorridor && corridor!.slf != null && (
             <ReferenceLine yAxisId="rate" y={corridor!.slf} stroke="var(--s-red)" strokeDasharray="5 3" strokeOpacity={0.7}

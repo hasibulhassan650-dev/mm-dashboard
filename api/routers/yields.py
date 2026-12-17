@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
 from typing import Optional
 from db import get_session
@@ -21,6 +21,11 @@ def get_yields(
     (YYYY-MM-DD) for an explicit window — supports the full 2007→present range.
     """
     import datetime
+    for v in (date_from, date_to):
+        try:
+            datetime.date.fromisoformat(v or "2000-01-01")
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=f"bad date: {e}")
     session = get_session()
     try:
         params: dict = {}

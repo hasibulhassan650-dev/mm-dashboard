@@ -6,16 +6,19 @@ from db import get_session
 router = APIRouter()
 
 # Datasets BB publishes every working day → "current" means we hold the last
-# working day's data. Event datasets (auctions / OMO operations) only exist on
+# working day's data. Event datasets (auctions) only exist on
 # the days BB actually transacts, so "current" means the job has *checked*
 # recently — there may simply be nothing newer to fetch.
 # The refresh runs HOURLY (cloud clock + the desk PC; full refreshes 3x/day), every day; missing ~14 of them means
 # the automation is broken, not that Bangladesh Bank published nothing.
 RUN_STALE_HOURS = 14
 
+# The same series validate.py judges by date (freshness_logic.DAILY_KEYS, guarded by a test), plus our own computed ladder.
+# OMO is one of them: BB operates every working day, and calling it "an event" here let this panel say Current for a
+# stopped OMO feed while the integrity check was reporting it (audit A1-09).
 _DAILY_SERIES = {"callmoney", "refrate", "secondary", "flows",
-                 "fxmarket", "fxrates", "repo"}
-_EVENT_SERIES = {"yields", "omo", "fx"}      # auctions / OMO / FX interventions — not daily
+                 "fxmarket", "fxrates", "repo", "omo"}
+_EVENT_SERIES = {"yields", "fx"}             # auctions / FX interventions — not daily
 # (securities is master data → treated like an event series: fresh if checked)
 
 

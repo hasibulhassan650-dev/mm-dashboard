@@ -5,7 +5,7 @@ import {
 } from "recharts";
 import { OmoOutstandingRow } from "@/lib/api";
 import { netLiquiditySeries } from "@/lib/analytics";
-import { fmtDateShort, fmtCrore } from "@/lib/format";
+import { fmtDateShort, fmtCrore, axisK } from "@/lib/format";
 
 interface TipProps { active?: boolean; payload?: { value: number }[]; label?: string }
 function NLTooltip({ active, payload, label }: TipProps) {
@@ -35,7 +35,7 @@ export default function OmoNetLiquidityChart({ rows }: { rows: OmoOutstandingRow
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
         <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-        <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} width={40} />
+        <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={axisK} width={40} />
         <Tooltip content={<NLTooltip />} />
         <ReferenceLine y={0} stroke="var(--fg-mute)" strokeDasharray="4 2" />
         <Area type="monotone" dataKey="net" stroke="var(--s-amber)" strokeWidth={2} fill="url(#netliq)" dot={false} />

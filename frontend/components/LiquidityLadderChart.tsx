@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, ReferenceLine
 } from "recharts";
 import { LiquidityForecastDay } from "@/lib/api";
-import { fmtDateShort, fmtCrore } from "@/lib/format";
+import { fmtDateShort, fmtCrore, axisK } from "@/lib/format";
 
 // Palette validated (dataviz six-checks, dark surface): teal/blue = cash to
 // banks, red/amber = cash out of banks, neutral line = cumulative.
@@ -58,7 +58,7 @@ export default function LiquidityLadderChart({ data }: { data: LiquidityForecast
         <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} width={48} />
+          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={axisK} width={48} />
           <Tooltip
             contentStyle={{ backgroundColor: "var(--tip-bg)", border: "1px solid var(--border)", borderRadius: 8 }}
             labelStyle={{ color: "var(--fg)", fontSize: 11 }}

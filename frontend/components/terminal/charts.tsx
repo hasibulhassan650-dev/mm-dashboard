@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { axisK } from "@/lib/format";
 
 // measure container width for crisp responsive SVG
 export function useSize(): [React.RefObject<HTMLDivElement | null>, number] {
@@ -194,7 +195,7 @@ export function StackedArea({ data, cats, height = 320, active, onPointClick }: 
         {ticks.map((tk, i) => (
           <g key={i}>
             <line x1={m.l} x2={m.l + iw} y1={ys(tk)} y2={ys(tk)} stroke="var(--grid)" strokeWidth="1" strokeDasharray="2 4" />
-            <text x={m.l - 8} y={ys(tk) + 3.5} textAnchor="end" className="chart-axis">{tk >= 1000 ? (tk / 1000) + "k" : tk}</text>
+            <text x={m.l - 8} y={ys(tk) + 3.5} textAnchor="end" className="chart-axis">{axisK(tk)}</text>
           </g>
         ))}
         {data.map((d, i) => i % 10 === 0 && (

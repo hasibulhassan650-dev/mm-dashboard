@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { useStatus, pollNow } from "@/lib/statusStore";
+import { feedLabel } from "@/lib/feeds";
 import { timeAgo, fmtDate, fmtDateTime, parseTs } from "@/lib/format";
 
 // Order datasets by importance for the panel.
@@ -49,7 +50,7 @@ export default function UpdateStatus() {
         title="Data update status" aria-label="Data update status" aria-expanded={open} aria-haspopup="dialog"
         style={{ background: "none", border: "none", cursor: "pointer", padding: "4px 6px", borderRadius: 7 }}>
         <span className="status-dot" style={{ background: healthy ? "var(--pos)" : "var(--warn)", boxShadow: `0 0 0 3px color-mix(in oklab, ${healthy ? "var(--pos)" : "var(--warn)"} 22%, transparent)` }} />
-        <span className="status-txt">Auto</span>
+        <span className="status-txt">Refreshed</span>
         <span className="status-time" suppressHydrationWarning>{unreachable ? "unreachable" : s?.last_run ? timeAgo(s.last_run) : "—"}</span>
       </button>
 
@@ -92,7 +93,7 @@ export default function UpdateStatus() {
                 <div style={{ fontSize: 11.5, color: "var(--warn)", marginBottom: 10 }}>
                   ⚠ Data integrity: stored data passes its checks, but{" "}
                   {s.data_health.open_failures!.map((f, i) => (
-                    <React.Fragment key={f.step}>{i ? "; " : ""}<b>{f.step}</b>{" "}{failureWords(f.class)}{f.first_failed_utc ? ` (since ${fmtDate(f.first_failed_utc)})` : ""}</React.Fragment>
+                    <React.Fragment key={f.step}>{i ? "; " : ""}<b>{feedLabel(f.step)}</b>{" "}{failureWords(f.class)}{f.first_failed_utc ? ` (since ${fmtDate(f.first_failed_utc)})` : ""}</React.Fragment>
                   ))}
                 </div>
               ) : s.data_health.ok ? (
@@ -115,7 +116,7 @@ export default function UpdateStatus() {
                 {/* Step names, not raw exception text (a BOM-prefixed BB page fragment sat beside 'all checks pass',
                     audit F4). The integrity line above judges what is STORED; this is about READING BB. Full text on hover. */}
                 <span title={s.last_run_errors.join("\n").replace(/[\uFEFF\u200B]/g, "")}>
-                  ⚠ Reading BB: {[...new Set(s.last_run_errors.map((e) => e.split(":")[0].replace(/[\uFEFF\u200B]/g, "").trim()))].join(", ")}
+                  ⚠ Reading BB: {[...new Set(s.last_run_errors.map((e) => e.split(":")[0].replace(/[\uFEFF\u200B]/g, "").trim()))].map(feedLabel).join(", ")}
                   {" "}had a problem in its last run. Stored data is judged by the integrity line above.
                 </span>
               </div>
@@ -164,7 +165,7 @@ export default function UpdateStatus() {
             </div>
             <p style={{ fontSize: 10, color: "var(--fg-mute)", margin: "10px 0 0", lineHeight: 1.5 }}>
               <span style={{ color: "var(--pos)" }}>● Current</span> = holds the latest data Bangladesh Bank has published
-              (daily series ≥ last working day; auctions/OMO checked each run).
+              (daily series: up to the last working day BB has reported; auctions: checked on every run).
               <span style={{ color: "var(--warn)" }}> ● Behind</span> = genuinely lagging — worth a look.
             </p>
           </div>

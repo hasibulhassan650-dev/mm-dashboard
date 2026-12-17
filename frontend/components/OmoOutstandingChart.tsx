@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { OmoOutstandingRow } from "@/lib/api";
-import { fmtDateShort, fmtCrore } from "@/lib/format";
+import { fmtDateShort, fmtCrore, axisK } from "@/lib/format";
 
 const COLORS: Record<string, string> = {
   CB_REPO: "var(--s-blue)",
@@ -46,7 +46,7 @@ export default function OmoOutstandingChart({ data }: { data: OmoOutstandingRow[
         <AreaChart data={chartData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }}
             tickFormatter={d => fmtDateShort(String(d))} interval="preserveStartEnd" />
-          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} width={40} />
+          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={axisK} width={40} />
           <Tooltip
             contentStyle={{ backgroundColor: "var(--tip-bg)", border: "1px solid var(--border)", borderRadius: 8 }}
             labelStyle={{ color: "var(--fg)", fontSize: 12 }}

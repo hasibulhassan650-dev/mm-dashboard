@@ -38,6 +38,13 @@ export function axisNum(v: number | string): string {
   return String(+Number(v).toFixed(2));
 }
 
+/** An amount on a chart axis in thousands: 12500 -> "12.5k", 500 -> "500". Rounding to whole thousands printed 500 and 1,500
+ *  as "1k" and "2k", and two gridlines with the same label on a short range. */
+export function axisK(v: number | string): string {
+  const n = Number(v);
+  return Math.abs(n) >= 1000 ? `${axisNum(n / 1000)}k` : axisNum(n);
+}
+
 /** Percentage — e.g. "9.85%". Pass the value already in percent units. */
 export function fmtPct(n: number | null | undefined, dp = 2): string {
   if (!nz(n)) return DASH;

@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, Legend,
 } from "recharts";
 import { InterbankRepoRow } from "@/lib/api";
-import { fmtDateShort, fmtPct } from "@/lib/format";
+import { fmtDateShort, fmtPct, axisK } from "@/lib/format";
 
 /** Secured (repo) against unsecured (overnight call), with repo turnover behind
  *  them. The gap between the two lines is the point of the chart. */
@@ -70,7 +70,7 @@ export default function RepoChart({ data, call }: { data: InterbankRepoRow[]; ca
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
           <YAxis yAxisId="rate" domain={[yMin, yMax]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={(v) => `${Number(v).toFixed(1)}%`} width={48} />
-          <YAxis yAxisId="vol" orientation="right" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} width={44} />
+          <YAxis yAxisId="vol" orientation="right" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={axisK} width={44} />
           <Tooltip content={<RepoTip />} />
           <Legend wrapperStyle={{ fontSize: 11, color: "var(--fg-mute)" }} />
           <Bar yAxisId="vol" dataKey="amount" name="Turnover (cr)" fill="var(--s-grey)" fillOpacity={0.3} hide={hidden.has("amount")} />

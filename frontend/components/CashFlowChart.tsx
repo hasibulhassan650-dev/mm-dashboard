@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, ReferenceLine
 } from "recharts";
 import { auctionCash, auctionKnown, type FlowRow } from "@/lib/api";
-import { fmtCrore, fmtDateShort } from "@/lib/format";
+import { fmtCrore, fmtDateShort, axisK } from "@/lib/format";
 
 const cr = (mn: number | null | undefined) => (mn ?? 0) / 10;   // BDT mn -> crore, the unit of the rest of the page
 
@@ -51,8 +51,8 @@ export default function CashFlowChart({ data }: { data: FlowRow[] }) {
         <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis yAxisId="left" tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} width={44} />
-          <YAxis yAxisId="right" orientation="right" tick={{ fill: "var(--s-orange)", fontSize: 11 }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} width={44} />
+          <YAxis yAxisId="left" tick={{ fill: "var(--fg-mute)", fontSize: 11 }} tickFormatter={axisK} width={44} />
+          <YAxis yAxisId="right" orientation="right" tick={{ fill: "var(--s-orange)", fontSize: 11 }} tickFormatter={axisK} width={44} />
           <Tooltip
             contentStyle={{ backgroundColor: "var(--tip-bg)", border: "1px solid var(--border)", borderRadius: 8 }}
             labelStyle={{ color: "var(--fg)", fontSize: 11 }}
