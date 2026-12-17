@@ -4,7 +4,8 @@ Every repair here is something a person or an agent did manually in Oct-Nov 2026
   * a day the BB exchange-rate page showed while no read landed is gone for good (the page keeps only the latest day):
     written down as a `lost` absence from OUR OWN read log (25-Oct, 29-Oct, 5-Nov, 10-Nov were hand-written YAML);
   * a tranche whose printed tenor BB's own later maturity print contradicts (25-Oct CB Repo, 28-Oct Assured Repo: twice in
-    three weeks): corrected when - and only when - the profit arithmetic reproduces the print to the paisa, uniquely.
+    three weeks): corrected when - and only when - the profit arithmetic reproduces the print to the paisa, uniquely;
+  * an OMO release missed while BB still listed it (31-Mar-2026): looked for under BB's own file numbers (engines/omo_holes.py).
 
 Rules (owner's decision, 16-Nov-2026: "auto-fix with proof"):
   1. PROOF or nothing. Arithmetic on BB's own figures, or our own read timestamps. Ambiguity is reported, never resolved by a guess.
@@ -285,7 +286,7 @@ def run_doctor(session, now: Optional[datetime.datetime] = None) -> Dict:
     """One pass: repair what has proof, heartbeat, and report. Never raises into the caller's run."""
     from db import StepRun
     now = now or datetime.datetime.utcnow()
-    out: Dict = {"lost_days": [], "tenor_fixes": [], "unserved": {"recorded": [], "retired": []}, "errors": []}
+    out: Dict = {"lost_days": [], "tenor_fixes": [], "unserved": {"recorded": [], "retired": []}, "omo_holes": [], "errors": []}
     try:
         out["lost_days"] = heal_lost_days(session, now)
     except Exception as exc:
@@ -301,10 +302,16 @@ def run_doctor(session, now: Optional[datetime.datetime] = None) -> Dict:
     except Exception as exc:
         session.rollback()
         out["errors"].append(f"doctor: unserved-PDF repair failed: {exc}")
+    try:
+        from engines.omo_holes import heal_omo_holes
+        out["omo_holes"] = heal_omo_holes(session, now)
+    except Exception as exc:
+        session.rollback()
+        out["errors"].append(f"doctor: OMO release search failed: {exc}")
     from fetchers.news import machine
     session.add(StepRun(run_utc=now, machine=machine(), step="doctor",
                         status="failed" if out["errors"] else "ok", error="; ".join(out["errors"]) or None,
                         rows_stored=len(out["lost_days"]) + len(out["tenor_fixes"]) + len(out["unserved"]["recorded"]),
-                        evidence_json=json.dumps({"lost_days": out["lost_days"],
+                        evidence_json=json.dumps({"lost_days": out["lost_days"], "omo_holes": out["omo_holes"],
                                                   "tenor_fixes": [str(f["id"]) for f in out["tenor_fixes"]]})))
     return out

@@ -345,7 +345,9 @@ def parse_omo_pdf(pdf_bytes: bytes, hint_date: Optional[datetime.date], pdf_url:
     txn_date = _parse_date_from_text(full_text) or hint_date or datetime.date.today()
     # BB PDF text sometimes has an off-by-one date (e.g. says "23 May" but file is pr_20260524.pdf).
     # OMO never happens on Fri/Sat (BD weekend). If text date lands on a weekend, trust the URL date.
-    if txn_date.weekday() in (4, 5):  # Friday=4, Saturday=5
+    # A Saturday declared a working day (17-Oct-2026) is a real operation date: moved to the URL's date it would land on Sunday's.
+    from calendar_utils import is_working_day
+    if txn_date.weekday() in (4, 5) and not is_working_day(txn_date):  # Friday=4, Saturday=5
         url_date = _parse_date_from_text(pdf_url)
         if url_date and url_date.weekday() not in (4, 5):
             log.info("Date corrected %s->%s (text was weekend, using URL date)", txn_date, url_date)

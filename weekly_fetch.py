@@ -913,6 +913,8 @@ def _run():
         for f in dr["tenor_fixes"]:
             log.warning("Doctor corrected a tenor: %s %s -> matures %s (proof %s)", f["instrument"], f["deal_date"],
                         f["true_maturity"], f["proof"])
+        for line in dr["omo_holes"]:
+            log.warning("Doctor: %s", line)
         errors.extend(dr["errors"])
     except Exception as exc:
         log.warning("Doctor did not run: %s", exc)

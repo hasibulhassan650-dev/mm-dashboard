@@ -241,6 +241,7 @@ def sync_known_absences(session, path: str = None, now: datetime.datetime = None
 
     import engines.expectations as EX
     from db import DataAbsence
+    from engines.omo_holes import found_days
     path = path or KNOWN_ABSENCES_PATH
     now = now or datetime.datetime.utcnow()
     out = {"recorded": [], "errors": []}
@@ -254,6 +255,8 @@ def sync_known_absences(session, path: str = None, now: datetime.datetime = None
         if ds not in EX.BY_KEY or day is None or kind not in ("bb_omission", "lost") or not (e.get("reason") or "").strip():
             out["errors"].append(f"{where}: needs a known dataset, a date, kind bb_omission|lost and a reason")
             continue
+        if ds == "omo" and day in _stored_dates(session, ds) and day in found_days(session):
+            continue                      # BB's file was found after this was written (engines/omo_holes.py): the note is out of date
         if kind == "bb_omission" and day in _stored_dates(session, ds):
             out["errors"].append(f"{where}: we hold {ds} data for {day}, so it is not an absence")
             continue
