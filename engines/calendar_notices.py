@@ -64,8 +64,8 @@ GENERAL_HOLIDAY = re.compile(r"general holiday", re.I)
 CONSTITUENCY = re.compile(r"[ঀ-৿]{3,}-\d{1,2}(?![\d.])")
 # BB's yearly holiday LIST ("List of Holidays for the Year 2027") is not a closure notice: its table ("3 Day 9 and 10 March")
 # does not read as a closure and most of its dates are past the forward window, so it went PENDING every December (2-Dec-2026).
-# The same list is on BB's holiday page, which fetchers/holidays.py reads with the dates, weekday names and day counts
-# cross-checked; validate.py raises a defect if that year's gazetted holidays have not arrived by the time the year begins.
+# It has a reader of its own (load_yearly_lists below, fetchers.holidays.parse_list_text): BB's holiday page carries the same list
+# only weeks later. validate.py raises a defect if a year begins with no gazetted holidays.
 YEARLY_LIST_TITLE = re.compile(r"list of holidays|holiday list|ছুটির\s*তালিকা", re.I)
 
 
@@ -337,8 +337,7 @@ def process(session, rows: List[Dict], read_pdf: Callable[[str], Optional[str]],
         seg_dates: List[datetime.date] = []
         if yearly:
             verdict = {"status": "YEARLY_LIST", "dates": [], "quote": ((text_ or "").strip() or (r["title"] or "")[:400])[:8000],
-                       "reason": "BB's yearly holiday list - its dates are read from BB's holiday page with weekdays and day "
-                                 "counts cross-checked (fetchers/holidays.py), not from this PDF"}
+                       "reason": "BB's yearly holiday list - not read into the calendar yet"}
         elif dec:
             if dec["decision"] == "reject":
                 verdict = {"status": "REJECTED", "dates": [], "quote": dec["quote"], "reason": "rejected by a human decision"}
@@ -385,6 +384,41 @@ def process(session, rows: List[Dict], read_pdf: Callable[[str], Optional[str]],
     return out
 
 
+def load_yearly_lists(session, today: datetime.date = None) -> Dict:
+    """Put the holidays of BB's yearly-list circular into the calendar, once, when the whole list proves itself.
+
+    A year that already has gazetted holidays is left to BB's holiday page, which is the list BB keeps current. A list that does not
+    prove itself loads nothing and the notice says why; the page remains the second way in."""
+    from db import CalendarNotice, HolidayCalendar
+    from engines.pipeline import store_holiday_rows
+    from fetchers.holidays import parse_list_text
+    today = today or datetime.date.today()
+    out = {"added": 0, "lines": [], "errors": []}
+    for n in session.query(CalendarNotice).filter_by(status="YEARLY_LIST").all():
+        m = re.search(r"20\d\d", n.title or "")
+        year = int(m.group()) if m else None
+        if year is None or year < today.year or (n.evidence_quote or "") == (n.title or "")[:400]:
+            continue
+        if session.query(HolidayCalendar).filter(
+                HolidayCalendar.holiday_type == "GAZETTED", HolidayCalendar.calendar_date >= datetime.date(year, 1, 1),
+                HolidayCalendar.calendar_date <= datetime.date(year, 12, 31)).first():
+            continue
+        rows, error = parse_list_text(n.evidence_quote, year)
+        if error:
+            n.reason = f"BB's {year} holiday list was not loaded from this circular: {error}"
+            log.warning("%s", n.reason)
+            continue
+        st = store_holiday_rows(session, [{**r, "source": n.url} for r in rows], notice=n)
+        n.reason = (f"BB's {year} holiday list: {st['added']} dates loaded; every date, weekday and day count agrees and the days add "
+                    f"up to BB's own total")
+        n.decided_utc = datetime.datetime.utcnow()
+        out["added"] += st["added"] + st["upgraded"]
+        out["lines"] += st["notes"]
+        out["errors"] += [f"holiday_calendar: {x[2:]}" for x in st["notes"] if x.startswith("! ")]
+    session.flush()
+    return out
+
+
 def run_circular_watch(today: datetime.date = None, fetch_listing=None, read_pdf=None) -> Dict:
     """Read BB's circulars, settle what is proven, and bring everything derived into line.
 
@@ -402,9 +436,11 @@ def run_circular_watch(today: datetime.date = None, fetch_listing=None, read_pdf
         _load_holidays(session)
         decisions, derrors = load_decisions()
         res = process(session, listing["rows"], read_pdf, today=today, decisions=decisions)
+        listed = load_yearly_lists(session, today)
         session.commit()
-        res["errors"] = res.get("errors", []) + derrors
-        if res["changed_calendar"]:
+        res["errors"] = res.get("errors", []) + derrors + listed["errors"]
+        res["lines"] += listed["lines"]
+        if res["changed_calendar"] or listed["added"]:
             res["propagated"] = propagate_calendar_change(session)
         res["rows"] = len(listing["rows"])
         return res

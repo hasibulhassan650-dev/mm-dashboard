@@ -228,3 +228,70 @@ def fetch_holidays() -> dict:
         out["reason"] = (out["meta"].get("error")
                          or f"read {len(html):,} bytes and parsed no holiday rows")
     return out
+
+
+# ── the yearly list as a circular ("List of Holidays for the Year 2027") ──────
+_LIST_HEAD = re.compile(r"^.*Name of the Occasion.*$", re.I | re.M)
+_LIST_TOTAL = re.compile(r"^\s*Total\s+(\d+)\s+Days?\b", re.I | re.M)
+_SERIAL = re.compile(r"^\s*(\d{1,2})\.\s*")
+_WEEKDAY_WORD = re.compile(r"\b(" + "|".join(_WEEKDAYS) + r")\b", re.I)
+_WEEKDAY_RUN = re.compile(r"\b(?:" + "|".join(_WEEKDAYS) + r")\b\s*(?:,|&|\band\b)?\s*", re.I)
+
+
+def parse_list_text(text: str, year: int) -> Tuple[List[Dict], Optional[str]]:
+    """(rows, error) from the text of BB's yearly holiday circular. ALL of it or nothing.
+
+    BB announces the next year's list by circular weeks before its holiday page carries it (letter 25 of 29-Nov-2026 for 2027), and
+    until then every 2027 settlement rolled as though nothing closes. The PDF's table comes out as lines: an occasion's dates,
+    weekdays and day count stand on one line, its name before and below it, the serial number somewhere beside. A misread row here
+    cannot be refused alone, because its text may have been counted to its neighbour. So the list is taken only when every
+    occasion's dates, weekday names and day count agree, the serials run 1..N with one per occasion, no bracket is torn between two
+    occasions, and the days add up to the total BB prints. Any one failing means the table was not read as BB wrote it."""
+    head, total = _LIST_HEAD.search(text or ""), _LIST_TOTAL.search(text or "")
+    if not head or not total or total.start() < head.end():
+        return [], "the table's heading or its 'Total N Days' line was not found"
+    lines = [ln.strip() for ln in text[head.end():total.start()].splitlines() if ln.strip()]
+    found: List[dict] = []
+    serials: List[int] = []
+    for ln in lines:
+        m = _SERIAL.match(ln)
+        if m:
+            serials.append(int(m.group(1)))
+            ln = ln[m.end():].strip()
+        segs = list(_SEGMENT.finditer(ln))
+        if segs:
+            dates, err = parse_date_cell(ln[segs[0].start():segs[-1].end()])
+            if err:
+                return [], f"unreadable date in {ln!r}: {err}"
+            rest = ln[segs[-1].end():]
+            count = _COUNT.search(rest)
+            found.append({"dates": dates, "count": int(count.group(1)) if count else None,
+                          "days": _WEEKDAY_WORD.findall(rest), "name": [ln[:segs[0].start()]], "line": ln})
+        elif found:
+            found[-1]["days"] += _WEEKDAY_WORD.findall(ln)
+            found[-1]["name"].append(_WEEKDAY_RUN.sub("", ln))
+    if serials != list(range(1, len(found) + 1)):
+        return [], f"{len(found)} occasions were read but BB numbers them {serials}"
+    out: Dict[datetime.date, dict] = {}
+    for f in found:
+        name = " ".join(" ".join(f["name"]).split())
+        if any(d.year != year for d in f["dates"]):
+            return [], f"{f['line']!r} is not a date of {year}"
+        if f["count"] != len(f["dates"]):
+            return [], f"{name}: read {len(f['dates'])} date(s) but BB says {f['count']}"
+        if [_WEEKDAYS[w.lower()] for w in f["days"]] != [d.weekday() for d in f["dates"]]:
+            return [], f"{name}: BB's weekday names {f['days']} are not those of {[str(d) for d in f['dates']]}"
+        if not name.strip("* ") or name.count("(") != name.count(")"):
+            return [], f"the name of the occasion on {f['dates'][0]} was not read whole: {name!r}"
+        regional = bool(re.search(r"only\s+(applicable|for)\b", name, re.I))
+        for d in f["dates"]:
+            held = out.get(d)
+            if held and held["holiday_type"] == "GAZETTED" and regional:
+                continue
+            both = f"{held['holiday_name']}; {name}" if held and held["holiday_type"] == "GAZETTED" else name
+            out[d] = {"calendar_date": d, "holiday_name": both,
+                      "holiday_type": "REGIONAL_HOLIDAY" if regional else "GAZETTED"}
+    days = sum(len(f["dates"]) for f in found)
+    if days != int(total.group(1)):
+        return [], f"the occasions add up to {days} days but BB's total is {total.group(1)}"
+    return [out[d] for d in sorted(out)], None

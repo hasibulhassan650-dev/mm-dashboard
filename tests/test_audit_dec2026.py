@@ -347,10 +347,10 @@ def test_on_record_banner_reads_as_sentences_not_raw_records():
 def test_the_calendar_waiting_line_does_not_deny_a_published_list():
     # A5-08 / A1-11: the same status payload said 'BB posts the next list in late December' (waiting) and 'BB published
     # its 2027 holiday list' (notice). Once the yearly-list circular is on record, the waiting line must say what is late:
-    # BB's holiday page, not BB.
+    # our reading of it, not BB.
     src = (ROOT / "validate.py").read_text(encoding="utf-8")
     block = src.split("holiday_calendar reaches only", 1)[0].rsplit("elif ahead < 45:", 1)[1]
-    assert "status = 'YEARLY_LIST'" in block and "has not posted it yet" in block
+    assert "status = 'YEARLY_LIST'" in block and "read into our calendar yet" in block
 
 
 def test_a_reread_that_changes_nothing_does_not_restamp_the_row():

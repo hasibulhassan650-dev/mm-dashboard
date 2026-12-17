@@ -693,11 +693,11 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
             s.rollback()                       # table not migrated yet on this DB
 
         # ---- BB's yearly holiday list must reach the calendar ----
-        # The list circular is not parsed (engines/calendar_notices.py, YEARLY_LIST): its dates come from BB's holiday page.
-        # If that page has not delivered the year's gazetted holidays, every maturity and settlement in that year is rolled
+        # Two ways in: the list circular itself (engines/calendar_notices.load_yearly_lists) and, weeks later, BB's holiday page.
+        # If neither has delivered the year's gazetted holidays, every maturity and settlement in that year is rolled
         # as though Bangladesh never closes - a notice while the year is ahead, a defect once it has begun.
         try:
-            for url, title in q("SELECT url, title FROM calendar_notices WHERE status = 'YEARLY_LIST'"):
+            for url, title, why_not in q("SELECT url, title, reason FROM calendar_notices WHERE status = 'YEARLY_LIST'"):
                 m = re.search(r"20\d\d", str(title or ""))
                 if not m:
                     continue
@@ -709,8 +709,8 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                         a=datetime.date(y, 1, 1), b=datetime.date(y, 12, 31))[0][0]
                 if not n_y:
                     add("calendar-list", f"BB published its {y} holiday list ({url}) but our calendar holds no gazetted "
-                                         f"{y} holidays - BB's holiday page (fetchers/holidays.py) has not delivered "
-                                         f"them; maturities and settlements in {y} roll as if nothing closes",
+                                         f"{y} holidays; maturities and settlements in {y} roll as if nothing closes. "
+                                         f"{why_not or ''}",
                         "defect" if today.year >= y else "notice")
         except Exception:
             s.rollback()
@@ -1601,8 +1601,8 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                 except Exception:
                     s.rollback()
                     circ = []
-                why = (f"BB published its {cal_max.year + 1} list by circular on {str(circ[0][0])[:10]}; its holiday "
-                       f"page, which the weekly fetch reads, has not posted it yet" if circ else
+                why = (f"BB published its {cal_max.year + 1} list by circular on {str(circ[0][0])[:10]}; it has not been "
+                       f"read into our calendar yet" if circ else
                        f"BB posts the next list in late December")
                 add("calendar", f"holiday_calendar reaches only {cal_max} ({ahead} days out) "
                                 f"— coupons and settlements beyond it assume weekends are the "

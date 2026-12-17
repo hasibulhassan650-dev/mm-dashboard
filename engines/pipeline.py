@@ -1361,6 +1361,38 @@ def _register_source(session, snap: dict) -> dict:
     return {"source_verdict": verdict, "source_reasons": reasons}
 
 
+def store_holiday_rows(session, rows: list, notice=None) -> dict:
+    """Write BB's listed holidays; the rules are run_holiday_fetch's. `notice` is the circular they came from, kept as the evidence."""
+    from config import fiscal_year
+    existing = {h.calendar_date: h for h in session.query(HolidayCalendar).all()}
+    n = {"added": 0, "upgraded": 0, "unchanged": 0, "conflicts": 0, "notes": [], "existing": existing}
+    proof = {} if notice is None else {"evidence_url": notice.url, "announced_date": notice.published_date}
+    for r in rows:
+        d = r["calendar_date"]
+        cur = existing.get(d)
+        if cur is None:
+            session.add(HolidayCalendar(
+                calendar_date=d, holiday_name=r["holiday_name"][:120],
+                holiday_type=r["holiday_type"], fiscal_year=fiscal_year(d),
+                source=r["source"][:200], **proof))
+            n["added"] += 1
+            n["notes"].append(f"+ {d} {r['holiday_name']}")
+        elif cur.holiday_type == "WORKING_DAY":
+            n["conflicts"] += 1
+            n["notes"].append(f"! {d} is stored as a DECLARED WORKING DAY but BB's holiday "
+                              f"list says {r['holiday_name']} — left as it was")
+        elif cur.holiday_type != r["holiday_type"]:
+            was = cur.holiday_type or "untyped"
+            cur.holiday_name = r["holiday_name"][:120]
+            cur.holiday_type = r["holiday_type"]
+            cur.source = r["source"][:200]
+            n["upgraded"] += 1
+            n["notes"].append(f"~ {d} {r['holiday_name']} (was {was})")
+        else:
+            n["unchanged"] += 1
+    return n
+
+
 def run_holiday_fetch() -> dict:
     """Read BB's published holiday list and seed holiday_calendar from it.
 
@@ -1382,7 +1414,6 @@ def run_holiday_fetch() -> dict:
       * a date we hold that BB does not list is left alone and reported. BB's
         page covers the current year; silence there is not a denial.
     """
-    from config import fiscal_year
     from fetchers.holidays import fetch_holidays
     init_db()
     session = get_session()
@@ -1395,32 +1426,9 @@ def run_holiday_fetch() -> dict:
             log.error(msg)
             return {"rows": 0, "errors": [msg], "empty_reason": out.get("reason"), **watch}
 
-        existing = {h.calendar_date: h for h in session.query(HolidayCalendar).all()}
-        added = upgraded = conflicts = unchanged = 0
-        notes = []
-        for r in rows:
-            d = r["calendar_date"]
-            cur = existing.get(d)
-            if cur is None:
-                session.add(HolidayCalendar(
-                    calendar_date=d, holiday_name=r["holiday_name"],
-                    holiday_type=r["holiday_type"], fiscal_year=fiscal_year(d),
-                    source=r["source"][:200]))
-                added += 1
-                notes.append(f"+ {d} {r['holiday_name']}")
-            elif cur.holiday_type == "WORKING_DAY":
-                conflicts += 1
-                notes.append(f"! {d} is stored as a DECLARED WORKING DAY but BB's holiday "
-                             f"list says {r['holiday_name']} — left as it was")
-            elif cur.holiday_type != r["holiday_type"]:
-                was = cur.holiday_type or "untyped"
-                cur.holiday_name = r["holiday_name"]
-                cur.holiday_type = r["holiday_type"]
-                cur.source = r["source"][:200]
-                upgraded += 1
-                notes.append(f"~ {d} {r['holiday_name']} (was {was})")
-            else:
-                unchanged += 1
+        st = store_holiday_rows(session, rows)
+        existing, notes = st["existing"], st["notes"]
+        added, upgraded, unchanged, conflicts = (st[k] for k in ("added", "upgraded", "unchanged", "conflicts"))
 
         ours_only = [d for d in existing
                      if d.year in {r["calendar_date"].year for r in rows}
