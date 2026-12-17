@@ -15,6 +15,7 @@ Every run:
 import datetime
 import json
 import logging
+import math
 import re
 from typing import Callable, List, Optional
 
@@ -641,7 +642,14 @@ def _label_nearer_remaining(existing, row: dict) -> dict:
     return incoming if abs(b - left) < abs(a - left) else stored
 
 
-def upsert_primary_yield(session, row: dict):
+def _same_value(a, b) -> bool:
+    """Equal as stored. The database returns a double with 15 digits, so a computed one (91/365.25) comes back a hair different."""
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12)
+    return a == b
+
+
+def upsert_primary_yield(session, row: dict) -> bool:
     """THE single supported way to write a yield row. Every writer must use it.
 
     It is the only path that stores `issue_date` (what BB actually prints) and
@@ -650,7 +658,7 @@ def upsert_primary_yield(session, row: dict):
     repo-scan test in tests/test_selfsustaining.py now fails CI if a second
     writer appears.
     """
-    """Insert or update a primary yield point (unique per tenor + auction_date)."""
+    """Insert or update a primary yield point (unique per tenor + auction_date). True when a row was added or a figure changed."""
     from sqlalchemy import select
     now = datetime.datetime.utcnow()
     # issue_date is the column the whole auction/settlement join hangs off, and a
@@ -702,6 +710,7 @@ def upsert_primary_yield(session, row: dict):
                 row = {**row, "tenor_label": keep["tenor_label"], "tenor_years": keep["tenor_years"]}
             existing = by_isin
     if existing:
+        before = {c.key: getattr(existing, c.key) for c in PrimaryYieldSnapshot.__table__.columns}
         existing.snapshot_date      = row["snapshot_date"]
         existing.issue_date         = row.get("issue_date") or existing.issue_date
         # The label can legitimately change when the row was found by ISIN:
@@ -732,11 +741,13 @@ def upsert_primary_yield(session, row: dict):
                 setattr(existing, dest, v)
         if row.get("is_reissue"):
             existing.is_reissue = True
-        # Stamp only a real change (is_modified compares values): re-stamping every hourly re-read made 'Updated'
-        # and 'new row ... ago' read 'just now' while the newest result was days old (audit A1-06). The generic
-        # upsert (_write_isolated's write) already works this way.
-        if session.is_modified(existing):
+        # Stamp only a real change: re-stamping every hourly re-read made 'Updated' and 'new row ... ago' read 'just now' while the
+        # newest result was days old (audit A1-06). Asking the session (is_modified) was not enough: snapshot_date is the day of the
+        # READ, so it moves every day, and a double comes back from the database with 15 digits, so 91/365.25 never equalled itself.
+        changed = [k for k, v in before.items() if k != "snapshot_date" and not _same_value(v, getattr(existing, k))]
+        if changed:
             existing.ingested_utc   = now
+        return bool(changed)
     else:
         session.add(PrimaryYieldSnapshot(
             snapshot_date      = row["snapshot_date"],
@@ -763,6 +774,7 @@ def upsert_primary_yield(session, row: dict):
             source             = row.get("source", ""),
             ingested_utc       = now,
         ))
+    return True
 
 
 def _upsert_mtm_snapshot(session, row: dict, held: dict = None):
@@ -1861,8 +1873,9 @@ def run_primary_yield_history(months_back: int = 8) -> dict:
         rows = fetch_primary_yields_history(months_back=months_back)
         # A row the database refuses must not roll back the months around it: each row is its own savepoint,
         # blanked on the fields its constraint names, else quarantined (and named in the errors below).
+        moved = []                                # rows that were new or said something new
         stored = store_rows_isolated(session, PrimaryYieldSnapshot, rows, "treasury",
-                                     write=lambda r: (upsert_primary_yield(session, r), "stored")[1])
+                                     write=lambda r: (upsert_primary_yield(session, r) and moved.append(r), "stored")[1])
         session.commit()
         # One fingerprint per page read. The newest page is the one that matters
         # for "has BB moved today"; the rest are registered so a shape BB uses
@@ -1883,7 +1896,7 @@ def run_primary_yield_history(months_back: int = 8) -> dict:
                 if w.get("source_verdict") == "degraded":
                     errs.append("treasury page structure: " + "; ".join(w["source_reasons"]))
         log.info("Primary yield history: stored %d rows (%d months)", stored["stored"], months_back)
-        return {"rows": stored["stored"], "months": months_back, "errors": errs,
+        return {"rows": stored["stored"], "changed": len(moved), "months": months_back, "errors": errs,
                 "blanked": len(stored["blanked"]), "quarantined": len(stored["quarantined"]), **watch}
     except Exception as exc:
         session.rollback()

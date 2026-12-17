@@ -24,6 +24,7 @@ import datetime
 import logging
 
 import calendar_utils
+from engines.auction_figures import settle
 from db import (PrimaryYieldSnapshot, CouponEvent, MaturityEvent, AuctionEvent,
                 OMOTransaction, FxRateDaily)
 
@@ -277,6 +278,16 @@ def self_heal(session, limit_log: int = 40) -> dict:
             _retire_ibfx_omission(want)
         except Exception as exc:
             skipped.append(f"interbank fx {r.trade_date}: {exc}")
+
+    # ── 6b. a sale value in BB's wrong unit, or a yield in the price column ───
+    # The parser settles these as it reads; the rows stored before it did are settled here by the same rule.
+    for r in rows:
+        if r in session.deleted or r not in session:
+            continue                                     # dropped above as a duplicate
+        sale, price, told = settle(r.sale_value_bdt_crore, r.weighted_avg_price, r.accepted_bdt_crore, r.offered_bdt_crore)
+        if told:
+            r.sale_value_bdt_crore, r.weighted_avg_price = sale, price
+            _did("auction-figure", f"{r.tenor_label} {r.auction_date}: " + "; ".join(told))
 
     # ── 7. an auction event must carry the cash BB published ─────────────────
     # The treasury refetch fills primary_yield_snapshots.sale_value; the ladder

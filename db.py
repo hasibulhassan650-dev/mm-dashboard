@@ -1215,7 +1215,8 @@ CONSTRAINT_FIELDS: Dict[str, Tuple[str, ...]] = {
 
 
 def _postgres_schema_facts(engine):
-    """(columns, constraints{name: validated}, indexes) already in the database, or None when this is not Postgres or cannot be read.
+    """(columns, constraints{name: validated}, indexes, single-precision columns) already in the database, or None when this is not
+    Postgres or cannot be read.
 
     init_db ran ~100 ALTER/CREATE/VALIDATE statements on EVERY run from every machine. Each takes a table lock even when it changes
     nothing, so one long transaction on omo_transactions made them queue until the 2-minute statement timeout (28-Nov: three
@@ -1225,12 +1226,14 @@ def _postgres_schema_facts(engine):
         return None
     try:
         with engine.connect() as conn:
-            cols = {(r[0], r[1]) for r in conn.execute(text(
-                "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()"))}
+            found = [tuple(r) for r in conn.execute(text(
+                "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = current_schema()"))]
+            cols = {(t, c) for t, c, _ in found}
+            real = {(t, c) for t, c, kind in found if kind == "real"}
             cons = {r[0]: bool(r[1]) for r in conn.execute(text(
                 "SELECT conname, convalidated FROM pg_constraint WHERE connamespace = current_schema()::regnamespace"))}
             idx = {r[0] for r in conn.execute(text("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"))}
-        return cols, cons, idx
+        return cols, cons, idx, real
     except Exception:
         return None
 
@@ -1239,6 +1242,18 @@ _ADD_COL = re.compile(r"^\s*ALTER TABLE (\w+) ADD COLUMN (?:IF NOT EXISTS )?(\w+
 _ADD_CON = re.compile(r"^\s*ALTER TABLE \w+ ADD CONSTRAINT (\w+)", re.I)
 _VAL_CON = re.compile(r"^\s*ALTER TABLE \w+ VALIDATE CONSTRAINT (\w+)", re.I)
 _MK_IDX = re.compile(r"^\s*CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?(\w+)", re.I)
+
+
+def _widen(table: str, col: str) -> str:
+    """The statement that turns a single-precision column into double precision without losing or inventing a digit.
+
+    The columns added by ALTER TABLE were REAL while the models say Float (double). A REAL is sent as six significant digits, so BB's
+    19,822.71 cr of repo bids (08-Dec-2026) was read, shown and exported as 19,822.7, and a price of 101.3151 as 101.315. The stored
+    bits do hold the figure: the value taken is the one with 2 decimals, else 4, that is THIS stored number when written back as
+    REAL; a number that is neither keeps its exact bits."""
+    r = [f"round({col}::float8::numeric, {dp})" for dp in (2, 4)]
+    return (f"ALTER TABLE {table} ALTER COLUMN {col} TYPE DOUBLE PRECISION USING (CASE WHEN {r[0]}::float4 = {col} THEN {r[0]}::float8 "
+            f"WHEN {r[1]}::float4 = {col} THEN {r[1]}::float8 ELSE {col}::float8 END)")
 
 
 def _already_applied(ddl: str, cols, cons, idx) -> bool:
@@ -1268,10 +1283,10 @@ def init_db():
     # failed/no-op ALTER never aborts the transaction for the next one (Postgres
     # aborts the whole tx on the first error otherwise).
     migrations = [
-        "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS maturity_bdt_crore REAL",
+        "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS maturity_bdt_crore DOUBLE PRECISION",
         "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS rate_range VARCHAR(30)",
-        "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS offered_bdt_crore REAL",
-        "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS net_bdt_crore REAL",
+        "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS offered_bdt_crore DOUBLE PRECISION",
+        "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS net_bdt_crore DOUBLE PRECISION",
         "ALTER TABLE omo_transactions ADD COLUMN IF NOT EXISTS printed_totals TEXT",
         "ALTER TABLE liquidity_events ADD COLUMN IF NOT EXISTS confirmed_utc TIMESTAMP",
         "ALTER TABLE liquidity_events ADD COLUMN IF NOT EXISTS superseded_utc TIMESTAMP",
@@ -1293,19 +1308,19 @@ def init_db():
         "ALTER TABLE liquidity_events ADD COLUMN IF NOT EXISTS nature VARCHAR(12) DEFAULT 'ACT'",
         "ALTER TABLE liquidity_events ADD COLUMN nature VARCHAR(12) DEFAULT 'ACT'",
         "ALTER TABLE data_absences ADD COLUMN IF NOT EXISTS kind VARCHAR(16) DEFAULT 'bb_omission'",
-        "ALTER TABLE daily_net_flow ADD COLUMN IF NOT EXISTS buyback_inflow_bdt_mill REAL DEFAULT 0",
-        "ALTER TABLE daily_net_flow ADD COLUMN IF NOT EXISTS sukuk_inflow_bdt_mill REAL DEFAULT 0",
+        "ALTER TABLE daily_net_flow ADD COLUMN IF NOT EXISTS buyback_inflow_bdt_mill DOUBLE PRECISION DEFAULT 0",
+        "ALTER TABLE daily_net_flow ADD COLUMN IF NOT EXISTS sukuk_inflow_bdt_mill DOUBLE PRECISION DEFAULT 0",
         "ALTER TABLE holiday_calendar ADD COLUMN IF NOT EXISTS evidence_url VARCHAR(400)",
         "ALTER TABLE holiday_calendar ADD COLUMN IF NOT EXISTS evidence_quote TEXT",
         "ALTER TABLE holiday_calendar ADD COLUMN IF NOT EXISTS announced_date DATE",
         # SQLite has no IF NOT EXISTS for columns; errors harmlessly on Postgres.
-        "ALTER TABLE omo_transactions ADD COLUMN offered_bdt_crore REAL",
-        "ALTER TABLE omo_transactions ADD COLUMN net_bdt_crore REAL",
+        "ALTER TABLE omo_transactions ADD COLUMN offered_bdt_crore DOUBLE PRECISION",
+        "ALTER TABLE omo_transactions ADD COLUMN net_bdt_crore DOUBLE PRECISION",
         "ALTER TABLE omo_transactions ADD COLUMN printed_totals TEXT",
         "ALTER TABLE liquidity_events ADD COLUMN confirmed_utc TIMESTAMP",
         "ALTER TABLE liquidity_events ADD COLUMN superseded_utc TIMESTAMP",
         "ALTER TABLE liquidity_events ADD COLUMN superseded_reason TEXT",
-        "ALTER TABLE daily_net_flow ADD COLUMN sukuk_inflow_bdt_mill REAL DEFAULT 0",
+        "ALTER TABLE daily_net_flow ADD COLUMN sukuk_inflow_bdt_mill DOUBLE PRECISION DEFAULT 0",
         "ALTER TABLE holiday_calendar ADD COLUMN evidence_url VARCHAR(400)",
         "ALTER TABLE holiday_calendar ADD COLUMN evidence_quote TEXT",
         "ALTER TABLE holiday_calendar ADD COLUMN announced_date DATE",
@@ -1327,21 +1342,21 @@ def init_db():
         "CREATE UNIQUE INDEX IF NOT EXISTS ux_pys_auction_isin "
         "ON primary_yield_snapshots (auction_date, isin) WHERE isin IS NOT NULL",
         # The cash paid, beside the face value allotted. See AuctionEvent.
-        "ALTER TABLE auction_events ADD COLUMN IF NOT EXISTS sale_value_bdt_crore REAL",
-        "ALTER TABLE auction_events ADD COLUMN IF NOT EXISTS sale_value_bdt_mill REAL",
+        "ALTER TABLE auction_events ADD COLUMN IF NOT EXISTS sale_value_bdt_crore DOUBLE PRECISION",
+        "ALTER TABLE auction_events ADD COLUMN IF NOT EXISTS sale_value_bdt_mill DOUBLE PRECISION",
         # BB's results page has always carried these; the parser now keeps them.
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS isin VARCHAR(12)",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS is_reissue BOOLEAN DEFAULT FALSE",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS reissue_remaining VARCHAR(20)",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS original_tenor_label VARCHAR(15)",
-        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS original_tenor_years REAL",
-        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS sale_value_bdt_crore REAL",
+        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS original_tenor_years DOUBLE PRECISION",
+        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS sale_value_bdt_crore DOUBLE PRECISION",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS bids_received_count INTEGER",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS bids_accepted_count INTEGER",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS yield_range_received VARCHAR(40)",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS yield_range_accepted VARCHAR(40)",
-        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS weighted_avg_price REAL",
-        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS devolvement_yield_pct REAL",
+        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS weighted_avg_price DOUBLE PRECISION",
+        "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS devolvement_yield_pct DOUBLE PRECISION",
         "ALTER TABLE primary_yield_snapshots ADD COLUMN IF NOT EXISTS issue_date DATE",
         # ── Invariants: the layer BELOW every code path, so a writer that skips
         # the canonical upsert (reconcile.py did, for months) cannot land a broken
@@ -1401,8 +1416,11 @@ def init_db():
     ]
     MIGRATION_ERRORS.clear()
     present = _postgres_schema_facts(engine)
+    if present is not None:
+        # Asked of the database, not listed: any single-precision column of ours, whenever and however it was added.
+        migrations += [_widen(t, c) for t, c in sorted(present[3]) if t in Base.metadata.tables and c in Base.metadata.tables[t].c]
     for ddl in migrations:
-        if present is not None and _already_applied(ddl, *present):
+        if present is not None and _already_applied(ddl, *present[:3]):
             continue                  # nothing to do: do not queue behind another session's lock just to learn that
         try:
             with engine.connect() as conn:

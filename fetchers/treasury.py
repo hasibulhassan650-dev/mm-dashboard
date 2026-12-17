@@ -21,6 +21,7 @@ from typing import Dict, List, Optional
 
 from config import BB_TREASURY_URL, SEEDS_DIR
 
+from engines.auction_figures import settle
 from fetchers import source_watch as SW
 
 log = logging.getLogger(__name__)
@@ -342,6 +343,11 @@ def _parse_page(html: str, snapshot_date: datetime.date,
                     correct(f"filed under {tenor_label} with {reissue_rem} actually "
                             f"remaining — BB's own grid classification, kept as is")
 
+        accepted, bids = _clean_float(_cell_at(cells, col_accepted)), _clean_float(_cell_at(cells, col_offered))
+        sale, price, told = settle(_clean_float(_cell_at(cells, col_sale)), _clean_float(_cell_at(cells, col_wap)), accepted, bids)
+        for note in told:
+            log.warning("  %s issued %s: %s", tenor_label, issue_date, note)
+
         results.append({
             "snapshot_date":     snapshot_date,
             # The page prints the ISSUE date; the auction was the previous
@@ -353,8 +359,8 @@ def _parse_page(html: str, snapshot_date: datetime.date,
             "tenor_label":       tenor_label,
             "tenor_years":       _tenor_years(tenor_label),
             "cutoff_yield_pct":  cutoff,
-            "offered_bdt_crore": _clean_float(_cell_at(cells, col_offered)),
-            "accepted_bdt_crore":_clean_float(_cell_at(cells, col_accepted)),
+            "offered_bdt_crore": bids,
+            "accepted_bdt_crore": accepted,
             # ── fields BB prints that were previously discarded ───────────
             "isin":                 isin,
             "is_reissue":           is_reissue,
@@ -365,12 +371,12 @@ def _parse_page(html: str, snapshot_date: datetime.date,
             # FACE value above is the par amount. On a premium re-issue they
             # differ materially (02-Sep-2026 20Y: face 3,500.00, sale
             # 3,689.28), and only the sale value is a cash flow.
-            "sale_value_bdt_crore": _clean_float(_cell_at(cells, col_sale)),
+            "sale_value_bdt_crore": sale,
             "bids_received_count":  _clean_int(_cell_at(cells, col_nbids_rcv)),
             "bids_accepted_count":  _clean_int(_cell_at(cells, col_nbids_acc)),
             "yield_range_received": _range_text(_cell_at(cells, col_rng_rcv)),
             "yield_range_accepted": _range_text(_cell_at(cells, col_rng_acc)),
-            "weighted_avg_price":   _clean_float(_cell_at(cells, col_wap)),
+            "weighted_avg_price":   price,
             "devolvement_yield_pct": std_val,
             "source": BB_TREASURY_URL,
         })

@@ -292,7 +292,7 @@ def _run():
     try:
         result = run_primary_yield_history(months_back=TREASURY_MONTHS)
         treasury_rows = result.get("rows") or 0
-        log.info("Treasury OK | new_rows=%s", result.get("rows"))
+        log.info("Treasury OK | read=%s new or changed=%s", result.get("rows"), result.get("changed"))
         note_step("treasury", result.get("rows"), result.get("rows"))
         errors.extend(prefixed("treasury", result.get("errors")))
     except Exception as exc:
