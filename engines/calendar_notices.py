@@ -322,11 +322,13 @@ def process(session, rows: List[Dict], read_pdf: Callable[[str], Optional[str]],
     first_run = session.query(CalendarNotice).count() == 0
     for r in rows:
         n = session.query(CalendarNotice).filter_by(url=r["url"]).one_or_none()
-        if n is not None and n.status in ("APPLIED", "HISTORICAL", "REJECTED", "REGIONAL", "YEARLY_LIST") \
-                and r["url"] not in by_decision:
-            continue
         yearly = YEARLY_LIST_TITLE.search(r["title"] or "") and r["url"] not in by_decision
-        text_ = None if yearly else read_pdf(r["url"])
+        # A yearly list is read once, for its text: the row that only carries the title is read again.
+        unread_list = n is not None and n.status == "YEARLY_LIST" and (n.evidence_quote or "") == (r["title"] or "")[:400]
+        if n is not None and n.status in ("APPLIED", "HISTORICAL", "REJECTED", "REGIONAL", "YEARLY_LIST") \
+                and r["url"] not in by_decision and not unread_list:
+            continue
+        text_ = read_pdf(r["url"])
         if n is None:
             n = CalendarNotice(url=r["url"], published_date=r["published_date"], department=r["department"],
                                title=r["title"], kind="CLOSURE", first_seen_utc=now)
@@ -334,7 +336,7 @@ def process(session, rows: List[Dict], read_pdf: Callable[[str], Optional[str]],
         dec = by_decision.get(r["url"])
         seg_dates: List[datetime.date] = []
         if yearly:
-            verdict = {"status": "YEARLY_LIST", "dates": [], "quote": (r["title"] or "")[:400],
+            verdict = {"status": "YEARLY_LIST", "dates": [], "quote": ((text_ or "").strip() or (r["title"] or "")[:400])[:8000],
                        "reason": "BB's yearly holiday list - its dates are read from BB's holiday page with weekdays and day "
                                  "counts cross-checked (fetchers/holidays.py), not from this PDF"}
         elif dec:

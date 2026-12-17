@@ -348,16 +348,25 @@ class TestTheYearlyHolidayListIsNotAClosureNotice:
     TITLE = "SDAD Circular Letter No. 25: List of Holidays for the Year 2027"
     ROW = {"url": URL, "title": TITLE, "published_date": D(2026, 11, 29), "department": "sdad"}
 
-    def test_it_is_settled_without_reading_the_pdf_and_without_touching_the_calendar(self):
+    def test_it_is_settled_with_its_text_kept_and_without_touching_the_calendar(self):
         eng, s = _world()
         before = s.query(HolidayCalendar).count()
         calls = []
         res = N.process(s, [self.ROW], lambda u: calls.append(u) or "3 Day 9 and 10 March 2027", today=D(2026, 12, 3))
         s.commit()
-        assert calls == [] and res["pending"] == 0 and res["yearly_list"] == 1
+        assert calls == [self.URL] and res["pending"] == 0 and res["yearly_list"] == 1
         assert s.query(HolidayCalendar).count() == before
         n = s.query(CalendarNotice).one()
         assert n.status == "YEARLY_LIST" and n.notified_utc is not None
+        assert n.evidence_quote == "3 Day 9 and 10 March 2027", "the list's own words are the evidence"
+        N.process(s, [self.ROW], lambda u: calls.append(u) or "", today=D(2026, 12, 3))
+        assert calls == [self.URL], "read once, not every hour"
+
+    def test_a_list_whose_pdf_was_not_served_is_read_again_next_time(self):
+        eng, s = _world()
+        N.process(s, [self.ROW], lambda u: None, today=D(2026, 12, 3)); s.commit()
+        N.process(s, [self.ROW], lambda u: "3 Day 9 and 10 March 2027", today=D(2026, 12, 3)); s.commit()
+        assert s.query(CalendarNotice).one().evidence_quote.startswith("3 Day")
 
     def test_a_list_already_parked_pending_is_settled_on_the_next_run(self):
         eng, s = _world()
