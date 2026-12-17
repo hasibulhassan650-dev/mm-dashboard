@@ -54,7 +54,7 @@ class TestFormatting:
         assert wb.sheetnames[0] == "About this export"
         flat = " ".join(str(c) for row in _rows(wb["About this export"]) for c in row if c)
         assert "BDT crore" in flat
-        assert "Generated (UTC)" in flat
+        assert "Generated (Dhaka time)" in flat
         assert "Blank means unknown" in flat
 
     def test_the_header_row_is_bold_and_frozen(self, wb):
@@ -83,6 +83,44 @@ class TestFormatting:
     def test_an_empty_sheet_says_so_rather_than_being_blank(self):
         wb = _read(build_workbook("T", [("Nothing", [])]))
         assert "No rows" in str(_rows(wb["Nothing"])[0][0])
+
+
+class TestCellsAreWhatTheyLookLike:
+    """Audit A3-16: dates were text (no pivot by month, no date maths), 9468.549999999999 was stored, 15 years printed as
+    '15.00' and the cover gave the hour in UTC while the site is in Dhaka time."""
+    @pytest.fixture
+    def ws(self):
+        return _read(build_workbook("T", [("S", [
+            {"Auction Date": "2026-12-15", "Read": "2026-12-17T02:32:43.120000", "Month": "2026-12", "Tenure": 15, "Bids Accepted": 3,
+             "Bids Received (crore)": 9468.549999999987, "Bids Offered (crore)": 5400, "Accepted (crore)": 1500, "Weighted Avg Price": 90.4806,
+             "EPR less T-Bill (bp)": -88.9, "Auctions": 2, "Planned": 1.5},
+            {"Auction Date": None, "Bids Accepted": 4}])]))["S"]
+
+    def _cell(self, ws, header, row=2):
+        return ws.cell(row=row, column=[c.value for c in ws[1]].index(header) + 1)
+
+    def test_a_date_is_a_date(self, ws):
+        c = self._cell(ws, "Auction Date")
+        assert c.value == datetime.datetime(2026, 12, 15) and c.is_date and c.number_format == "dd mmm yyyy"
+        assert self._cell(ws, "Auction Date", 3).value is None
+        assert self._cell(ws, "Month").value == "2026-12", "a month is not a day"
+
+    def test_a_stamp_is_written_in_dhaka_time(self, ws):
+        assert self._cell(ws, "Read").value == datetime.datetime(2026, 12, 17, 8, 32, 43)
+
+    def test_float_noise_is_gone(self, ws):
+        assert self._cell(ws, "Bids Received (crore)").value == 9468.55
+
+    def test_each_number_gets_its_own_format(self, ws):
+        got = {h: self._cell(ws, h).number_format for h in
+               ("Tenure", "Bids Accepted", "Auctions", "Bids Received (crore)", "Bids Offered (crore)", "Accepted (crore)", "Weighted Avg Price", "EPR less T-Bill (bp)", "Planned")}
+        assert got == {"Tenure": "#,##0", "Bids Accepted": "#,##0", "Auctions": "#,##0", "Bids Received (crore)": MONEY, "Bids Offered (crore)": MONEY,
+                       "Accepted (crore)": MONEY, "Weighted Avg Price": "0.0000", "EPR less T-Bill (bp)": "#,##0.0",
+                       "Planned": MONEY}, "a column is a count only when every value is whole"
+
+    def test_a_number_on_the_cover_is_a_number(self):
+        ws = _read(build_workbook("T", [("S", [{"A": 1}])], facts=[("Net roll-off", -135833.94), ("As of", "2026-12-17")]))["About this export"]
+        assert ws["B3"].value == -135833.94 and ws["B4"].value == datetime.datetime(2026, 12, 17)
 
 
 class TestUnknownIsBlankNotZero:

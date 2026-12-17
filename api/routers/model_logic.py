@@ -34,7 +34,7 @@ from openpyxl.utils import get_column_letter
 MONEY = "#,##0.00"
 RATE = "0.0000"
 PCT = "0.0%"
-DATE = "yyyy-mm-dd"
+DATE = "dd mmm yyyy"
 
 _HDR_FILL = PatternFill("solid", fgColor="1F2937")
 _HDR_FONT = Font(bold=True, color="FFFFFF", size=10)

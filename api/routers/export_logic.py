@@ -20,6 +20,8 @@ above it.
 """
 import datetime
 import io
+import math
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from openpyxl import Workbook
@@ -29,7 +31,9 @@ from openpyxl.utils import get_column_letter
 MONEY = "#,##0.00"
 INTEGER = "#,##0"
 RATE = "0.0000"
-DATE = "yyyy-mm-dd"
+DATE = "dd mmm yyyy"
+DATETIME = "dd mmm yyyy hh:mm"
+BP = "#,##0.0"
 
 _HEADER_FILL = PatternFill("solid", fgColor="1F2937")
 _HEADER_FONT = Font(bold=True, color="FFFFFF", size=10)
@@ -38,19 +42,43 @@ _LABEL_FONT = Font(bold=True, size=10)
 
 # Columns whose numbers are rates/percentages rather than money, matched on the
 # header text so a caller does not have to pass a schema.
-_RATE_HINTS = ("rate", "yield", "%", "pct")
-_COUNT_HINTS = ("count", "months", "deals", "rows", "no.")
+_RATE_HINTS = ("rate", "yield", "%", "pct", "price")
+_COUNT_HINTS = ("count", "months", "deals", "rows", "no.", "auctions", "confirmed", "planned", "events", "bids", "tenure")
+_MONEY_HINTS = ("(crore", "(cr)", "(mn)", "(cr ")
+
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_ISO_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?")
 
 
-def _fmt_for(header: str, sample: Any) -> Optional[str]:
+def _value(v: Any) -> Any:
+    """What the cell holds. The API speaks ISO text; left as text in Excel a date cannot be subtracted, grouped by month or
+    pivoted. A stamp is UTC and is written in Dhaka time, as the site shows it. 9468.549999999999 is 9468.55."""
+    if isinstance(v, float):
+        return round(v, 6) if math.isfinite(v) else None
+    if isinstance(v, str):
+        try:
+            if _ISO_DATE.fullmatch(v):
+                return datetime.date.fromisoformat(v)
+            if _ISO_STAMP.fullmatch(v):
+                return datetime.datetime.fromisoformat(v.rstrip("Z")).replace(microsecond=0) + datetime.timedelta(hours=6)
+        except ValueError:
+            return v                                        # "2026-13-40" is BB's text, not a date
+    return v
+
+
+def _fmt_for(header: str, values: Sequence[Any]) -> Optional[str]:
+    """The number format of a column of numbers, from its header and ALL its values (a count column is whole throughout)."""
     h = header.lower()
-    if isinstance(sample, (datetime.date, datetime.datetime)):
-        return DATE
-    if isinstance(sample, bool) or not isinstance(sample, (int, float)):
+    nums = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if not nums:
         return None
+    if any(k in h for k in _MONEY_HINTS):
+        return MONEY
+    if "(bp)" in h:
+        return BP
     if any(k in h for k in _RATE_HINTS):
         return RATE
-    if any(k in h for k in _COUNT_HINTS):
+    if any(k in h for k in _COUNT_HINTS) and all(v == int(v) for v in nums):
         return INTEGER
     return MONEY
 
@@ -83,23 +111,19 @@ def _write_sheet(wb: Workbook, name: str, rows: Sequence[Dict[str, Any]],
         cell.fill = _HEADER_FILL
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    # One representative non-None value per column decides its number format.
-    sample: Dict[str, Any] = {}
-    for h in headers:
-        for r in rows:
-            if r.get(h) is not None:
-                sample[h] = r[h]
-                break
-
+    fmts = {h: _fmt_for(h, [r.get(h) for r in rows]) for h in headers}
     for i, r in enumerate(rows, start=first_data_row + 1):
         for c, h in enumerate(headers, start=1):
-            v = r.get(h)
             # None stays None: openpyxl writes a genuinely empty cell, which is
             # what "not published" has to look like in a spreadsheet.
+            v = _value(r.get(h))
             cell = ws.cell(row=i, column=c, value=v)
-            fmt = _fmt_for(h, sample.get(h))
-            if fmt and isinstance(v, (int, float)) and not isinstance(v, bool):
-                cell.number_format = fmt
+            if isinstance(v, datetime.datetime):
+                cell.number_format = DATETIME
+            elif isinstance(v, datetime.date):
+                cell.number_format = DATE
+            elif fmts[h] and isinstance(v, (int, float)) and not isinstance(v, bool):
+                cell.number_format = fmts[h]
 
     for c, h in enumerate(headers, start=1):
         widest = max([len(str(h))] + [len(f"{r.get(h):,.2f}") if isinstance(r.get(h), float)
@@ -119,7 +143,13 @@ def _write_cover(wb: Workbook, title: str, facts: Sequence[Tuple[str, Any]],
     r = 3
     for label, value in facts:
         ws.cell(row=r, column=1, value=label).font = _LABEL_FONT
-        ws.cell(row=r, column=2, value="" if value is None else str(value))
+        v = "" if value is None else _value(value)
+        cell = ws.cell(row=r, column=2, value=v)
+        cell.alignment = Alignment(horizontal="left")
+        if isinstance(v, datetime.date):
+            cell.number_format = DATE
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            cell.number_format = INTEGER if v == int(v) else MONEY
         r += 1
     if caveats:
         r += 1
@@ -143,8 +173,8 @@ def build_workbook(title: str, sheets: Sequence[Tuple[str, Sequence[Dict[str, An
     """A formatted workbook: cover sheet first, then each data sheet."""
     wb = Workbook()
     wb.remove(wb.active)                      # drop the default empty sheet
-    _write_cover(wb, title, list(facts) + [("Generated (UTC)",
-                                            datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"))],
+    now = datetime.datetime.utcnow() + datetime.timedelta(hours=6)
+    _write_cover(wb, title, list(facts) + [("Generated (Dhaka time)", now.strftime("%d %b %Y %H:%M"))],
                  caveats)
     for name, rows in sheets:
         _write_sheet(wb, name, rows, (notes or {}).get(name))

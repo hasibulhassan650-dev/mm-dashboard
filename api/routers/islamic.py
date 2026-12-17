@@ -173,7 +173,8 @@ def export_islamic(weeks: int = Query(104, ge=1, le=520)):
                ("Source", "Bangladesh Bank — BGIIB auction result press releases")],
         caveats=[
             "EPR is the Expected Profit Rate, the Islamic-finance counterpart of a yield "
-            "and the figure to hold against a T-Bill cut-off of the same tenor.",
+            "and the figure to hold against a T-Bill cut-off of the same tenor. BB prints it to one "
+            "decimal, so the gap to the T-Bill is good to about 5 basis points either way.",
             "PSR (e.g. 90:10) is the profit-sharing ratio with the government. It is a "
             "SPLIT, not a rate: do not average it or chart it as a yield.",
             "The T-Bill comparison is the last comparable cut-off ON OR BEFORE each BGIIB "

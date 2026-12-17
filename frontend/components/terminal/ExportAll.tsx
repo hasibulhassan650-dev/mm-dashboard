@@ -3,7 +3,8 @@ import * as React from "react";
 import * as XLSX from "xlsx";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/terminal/Icon";
-import { todayDhaka } from "@/lib/format";
+import { fmtDate, fmtDateTime, todayDhaka } from "@/lib/format";
+import { toSheet } from "@/lib/sheet";
 
 // One-click export of the ENTIRE dataset (full history) as a multi-sheet .xlsx.
 export default function ExportAll() {
@@ -46,8 +47,16 @@ export default function ExportAll() {
 
       const wb = XLSX.utils.book_new();
       const add = (name: string, rows: Record<string, unknown>[]) => {
-        if (rows && rows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name.slice(0, 31));
+        if (rows && rows.length) XLSX.utils.book_append_sheet(wb, toSheet(rows), name.slice(0, 31));
       };
+      add("About this export", [
+        { item: "Source", detail: "Bangladesh Bank's published figures, as stored by this dashboard" },
+        { item: "Generated", detail: `${fmtDateTime(new Date().toISOString())}` },
+        { item: "Yield auctions", detail: `${fmtDate(yFrom)} to ${fmtDate(yTo)}` },
+        { item: "Units", detail: "Each amount column names its unit. 1 crore = 10 mn." },
+        { item: "Empty cell", detail: "Not published or not known. It is never zero." },
+        { item: "Not here", detail: "Desk entries, press reports and forecasts: they are not Bangladesh Bank data." },
+      ]);
 
       add("Yield Auctions", yields as unknown as Record<string, unknown>[]);
       add("OMO Transactions", omoTxns as unknown as Record<string, unknown>[]);
@@ -66,13 +75,13 @@ export default function ExportAll() {
       add("Interbank Repo", repo as unknown as Record<string, unknown>[]);
 
       if (failed.length) {
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+        XLSX.utils.book_append_sheet(wb, toSheet(
           failed.map((d) => ({ dataset: d, status: "NOT INCLUDED - the data service did not answer; this is missing, not empty" }))), "NOT INCLUDED");
         window.alert(`Export is INCOMPLETE: ${failed.join(", ")} could not be loaded and are missing from the workbook (see the NOT INCLUDED sheet).`);
       }
-      if (wb.SheetNames.length === 0) {
+      if (wb.SheetNames.length <= 1) {   // only the cover
         // nothing came back — still give the user a clear, empty workbook
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ note: "No data available" }]), "Empty");
+        XLSX.utils.book_append_sheet(wb, toSheet([{ note: "No data available" }]), "Empty");
       }
       XLSX.writeFile(wb, `bb_market_intelligence_full_${today}.xlsx`);
     } finally {

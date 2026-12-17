@@ -1,5 +1,6 @@
 "use client";
 import * as XLSX from "xlsx";
+import { toSheet } from "@/lib/sheet";
 
 interface Props {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,10 +22,10 @@ export default function DownloadButton({ data, sheets, filename, label = "Downlo
       for (const s of sheets) {
         // Excel rejects a sheet name over 31 chars or containing []:*?/\
         const name = s.name.replace(/[[\]:*?/\\]/g, " ").slice(0, 31);
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s.rows), name);
+        XLSX.utils.book_append_sheet(wb, toSheet(s.rows), name);
       }
     } else {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data ?? []), "Data");
+      XLSX.utils.book_append_sheet(wb, toSheet(data ?? []), "Data");
     }
     XLSX.writeFile(wb, `${filename}.xlsx`);
   }
