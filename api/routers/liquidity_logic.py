@@ -133,10 +133,20 @@ _OMO_DEALT = """
 
 _FLOWS_IN_WINDOW = """
     SELECT flow_date AS d, coupon_inflow_bdt_mill, principal_inflow_bdt_mill,
-           buyback_inflow_bdt_mill, sukuk_inflow_bdt_mill, auction_outflow_confirmed_mill,
-           auction_outflow_planned_mill, data_complete
+           buyback_inflow_bdt_mill, sukuk_inflow_bdt_mill, auction_outflow_best_mill, data_complete
     FROM daily_net_flow
     WHERE flow_date BETWEEN :f AND :t"""
+
+
+def _auction_cash(row) -> float:
+    """Cash the banks pay for new securities that day, in crore: the figure net borrowing and Cash Flows use.
+
+    The best figure per auction (engines/outflow.best_outflow): the SALE VALUE once BB publishes it, else the amount
+    allotted, else the amount offered. The ladder used to take the confirmed FACE value. Bills sell at a discount, so it
+    overstated the drain on 154 settled days by a net 25,650 crore, showed 1,500 cr beside Cash Flows' 1,357 cr for
+    17-Dec-2026, and dropped a planned auction on a day that also held a resulted one.
+    """
+    return (row.auction_outflow_best_mill or 0) / MILL_TO_CRORE if row else 0.0
 
 
 def _horizons(session) -> dict:
@@ -255,8 +265,7 @@ def liquidity_ladder(session, days: Optional[int] = None,
         govt_inflow = ((((row.coupon_inflow_bdt_mill or 0) +
                          (row.principal_inflow_bdt_mill or 0)) / MILL_TO_CRORE)
                        if row else 0.0) + buyback + sukuk
-        auction_out = (((row.auction_outflow_confirmed_mill or
-                         row.auction_outflow_planned_mill or 0)) / MILL_TO_CRORE) if row else 0.0
+        auction_out = _auction_cash(row)
         net = omo_net + govt_inflow - auction_out
         cum += net
         out.append({
@@ -345,14 +354,13 @@ def day_detail(session, date: str) -> dict:
 
     flow = session.execute(text("""
         SELECT coupon_inflow_bdt_mill, principal_inflow_bdt_mill, buyback_inflow_bdt_mill,
-               sukuk_inflow_bdt_mill, auction_outflow_confirmed_mill, auction_outflow_planned_mill
+               sukuk_inflow_bdt_mill, auction_outflow_best_mill
         FROM daily_net_flow WHERE flow_date = :d"""), {"d": str(day)}).fetchone()
     coupon = (flow.coupon_inflow_bdt_mill or 0) / MILL_TO_CRORE if flow else 0.0
     principal = (flow.principal_inflow_bdt_mill or 0) / MILL_TO_CRORE if flow else 0.0
     buyback = (flow.buyback_inflow_bdt_mill or 0) / MILL_TO_CRORE if flow else 0.0
     sukuk = (flow.sukuk_inflow_bdt_mill or 0) / MILL_TO_CRORE if flow else 0.0
-    auction_out = (((flow.auction_outflow_confirmed_mill or
-                     flow.auction_outflow_planned_mill or 0)) / MILL_TO_CRORE) if flow else 0.0
+    auction_out = _auction_cash(flow)
 
     h = _horizons(session)
     omo_from, dealt_to = _d(h["omo_data_from"]), _d(h["omo_dealt_to"])

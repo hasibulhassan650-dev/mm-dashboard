@@ -385,7 +385,7 @@ export default async function ResearchPage() {
             </div>
             <div style={{ padding: "10px 14px", fontSize: 11.5, color: "var(--fg-mute)",
                           borderTop: "1px solid var(--border-soft)" }}>
-              <b style={{ color: "var(--warn)" }}>Read this before quoting the number.</b> The cash
+              <b style={{ color: "var(--warn)" }}>Read this before quoting the number.</b>{" "}The cash
               column is undiscounted and assumes the paper is held to maturity, so a 20Y row spans
               twenty years of coupons from a single auction — it is not annual P&amp;L, and the rows
               must not be added together. The simulation also assumes all-or-nothing fills, a fixed
@@ -583,7 +583,7 @@ export default async function ResearchPage() {
               )}
 
               <p style={{ color: "var(--fg-dim)" }}><b style={{ color: "var(--fg)" }}>Worth knowing
-              anyway.</b> The corridor history is a first-class series in the database, so the spread is
+              anyway.</b>{" "}The corridor history is a first-class series in the database, so the spread is
               available to any future model, and this result is re-tested automatically every week. If BB
               tightens the corridor&apos;s grip on auction pricing, the verdict will change by itself.</p>
             </div>
@@ -599,7 +599,7 @@ export default async function ResearchPage() {
             <p>A treasury cutoff is set by competitive bidding among banks that all see the same
             information. Anything predictable about next week&apos;s rate is already in today&apos;s bids —
             so the rate mostly moves when genuinely <i>new</i> information arrives, and new information is
-            by definition unforecastable. That is why <b style={{ color: "var(--fg)" }}>naive</b> —
+            by definition unforecastable. That is why <b style={{ color: "var(--fg)" }}>naive</b>{" "}—
             &quot;next cutoff = last cutoff&quot; — is such a punishing benchmark. It is not a strawman;
             it is the theoretically correct forecast if the rate is a pure random walk. Any model that
             beats it is claiming to have found information the market did not price. Most do not.</p>
@@ -642,11 +642,11 @@ export default async function ResearchPage() {
             <b style={{ color: "var(--fg)" }}> early → recent</b> and the headline uses the recent figure.</p>
 
             <H>The insight that failed, and why that is useful too</H>
-            <p><b style={{ color: "var(--fg)" }}>OLS</b> regresses the cutoff change on auction-demand
+            <p><b style={{ color: "var(--fg)" }}>OLS</b>{" "}regresses the cutoff change on auction-demand
             factors — cover ratio, its change, relative size, distance from the trailing mean. Its verdicts are in
             the backtest table: &quot;could be luck&quot; or &quot;worse than naive&quot; means the factors add noise. The
             Granger tests point the same way: only {grangerHits.length} of {grangerTests.length} factor-by-tenor
-            tests show a factor that <b style={{ color: "var(--fg)" }}>leads</b> the cutoff at p &lt; {DIAG_ALPHA}, and
+            tests show a factor that <b style={{ color: "var(--fg)" }}>leads</b>{" "}the cutoff at p &lt; {DIAG_ALPHA}, and
             each is the best of several lags with no correction for running that many tests, so a few
             are expected by chance alone. Mostly these factors describe an auction that has already
             happened, and describing is not predicting. Each
@@ -670,7 +670,7 @@ export default async function ResearchPage() {
             the honest headline. RMSE squares errors first, so it punishes rare large misses. When RMSE
             is much bigger than MAE, the model is usually fine but occasionally badly wrong — which
             matters more than the average if a single bad auction can hurt the book.</p>
-            <p><b style={{ color: "var(--fg)" }}>Directional accuracy</b> asks only: did the rate go the
+            <p><b style={{ color: "var(--fg)" }}>Directional accuracy</b>{" "}asks only: did the rate go the
             way the model said? For a bidder this is often the number that pays. A model can have a
             mediocre MAE and still be extremely useful at 90% direction, because it tells you which side
             of the last print to lean. Naive shows &quot;—&quot; here: it predicts no change, so it makes
@@ -680,16 +680,16 @@ export default async function ResearchPage() {
             <p><b style={{ color: "var(--fg)" }}>DM p-value</b> (Diebold-Mariano) is the discipline.
             A lower MAE could be luck across a few dozen auctions. DM tests whether the difference in squared
             error is statistically real. <b style={{ color: "var(--fg)" }}>p &lt; {DM_ALPHA} is necessary for the
-            edge to count; it is not sufficient (the bootstrap range must also sit above zero).</b> Momentum is the example: where its
+            edge to count; it is not sufficient (the bootstrap range must also sit above zero).</b>{" "}Momentum is the example: where its
             p-value does not clear the bar the verdict column reads &quot;could be luck&quot;, and if it did
             clear it the label would be &quot;exploratory only&quot;, because only the primary model can be
             promoted.</p>
-            <p><b style={{ color: "var(--fg)" }}>ADF / KPSS</b> test whether a series has a stable level
+            <p><b style={{ color: "var(--fg)" }}>ADF / KPSS</b>{" "}test whether a series has a stable level
             to revert to. They disagree by design (ADF&apos;s null is a unit root, KPSS&apos;s null is
             stationarity), so agreement between them is strong evidence and disagreement means
             &quot;treat as non-stationary and model the change, not the level&quot; — which is what
             every model here does.</p>
-            <p><b style={{ color: "var(--fg)" }}>Granger causality</b> does not mean causation. It asks
+            <p><b style={{ color: "var(--fg)" }}>Granger causality</b>{" "}does not mean causation. It asks
             the narrower question: does knowing X&apos;s past reduce the error in predicting Y beyond
             Y&apos;s own past? If no, X is useless as a predictor no matter how correlated it looks.</p>
           </div>
@@ -698,11 +698,11 @@ export default async function ResearchPage() {
         <Panel title="Using This at the Desk" span={6}>
           <div style={{ fontSize: 12.5, lineHeight: 1.75, color: "var(--fg-mute)" }}>
             <p><b style={{ color: "var(--fg)" }}>The band is the position-sizing input, not decoration.</b>{" "}
-            It is {spec.band.z} × an EWMA estimate of the model&apos;s own out-of-sample error, so its width is
+            It is {spec.band.z}{" "}× an EWMA estimate of the model&apos;s own out-of-sample error, so its width is
             measured from past misses, not assumed; how often prints really landed inside it is the Band holds
             column. A narrow band on a bill means your rate view is worth acting on; a very wide band on a
             bond means the model is explicitly telling you it cannot call that auction, and size accordingly.</p>
-            <p><b style={{ color: "var(--fg)" }}>Direction first, level second.</b> On bonds the curve
+            <p><b style={{ color: "var(--fg)" }}>Direction first, level second.</b>{" "}On bonds the curve
             model&apos;s edge is largely directional (see the Right direction column). Use it to decide which side of the
             last print to bid, not to pin a basis point.</p>
             <p><b style={{ color: "var(--fg)" }}>Where the model is blind.</b> It sees only auction
@@ -711,7 +711,7 @@ export default async function ResearchPage() {
             when the forecast will be most wrong. Overlay your own judgement on those weeks and record
             both calls — the model forecast and your adjusted one — so you can tell later which added
             value.</p>
-            <p><b style={{ color: "var(--fg)" }}>Watch λ for regime change.</b> If a tenor&apos;s
+            <p><b style={{ color: "var(--fg)" }}>Watch λ for regime change.</b>{" "}If a tenor&apos;s
             pass-through drifts materially from its usual level (it is stored with each weekly run), the relationship between that tenor
             and the bill curve is changing — a signal in its own right, and a reason to stop trusting
             the curve forecast until it settles.</p>
@@ -724,7 +724,7 @@ export default async function ResearchPage() {
         <Panel title="Honest Limitations" span={12}>
           <div style={{ fontSize: 12.5, lineHeight: 1.7, color: "var(--fg-mute)", maxWidth: 980 }}>
             <p><b style={{ color: "var(--fg)" }}>Bond samples are small.</b> Non-bill tenors have{" "}
-            {spanOf(nBonds, String)} scored auctions each, against far more for bills. The curve model&apos;s
+            {spanOf(nBonds, String)}{" "}scored auctions each, against far more for bills. The curve model&apos;s
             improvement is large and mechanically sensible, but it rests on a short record. Which tenors are established, and which are not, is in the verdict column and the
             table in the method section; read the p-value, not the pattern.</p>
 
@@ -734,14 +734,14 @@ export default async function ResearchPage() {
             extrapolation from an unusually big anchor move, and the band around it is wide for exactly that
             reason. Size to the band.</p>
 
-            <p><b style={{ color: "var(--fg)" }}>Why the guide&apos;s full factor set isn&apos;t here.</b> Call money, OMO
+            <p><b style={{ color: "var(--fg)" }}>Why the guide&apos;s full factor set isn&apos;t here.</b>{" "}Call money, OMO
             and reference rates only start March 2026 in this database, so the call-money
             spread and an excess-liquidity factor cannot be built without inventing history. They are
             deliberately absent rather than fitted on placeholders. The policy corridor, by contrast, is stored
             as verified effective-dated history from BB&apos;s own circulars and feeds the error-correction
             model (<span className="mono">d_policy</span>) through the policy gate above.</p>
 
-            <p><b style={{ color: "var(--fg)" }}>The band is measured, not assumed.</b> It is {spec.band.z} × an EWMA estimate of the model&apos;s own
+            <p><b style={{ color: "var(--fg)" }}>The band is measured, not assumed.</b> It is {spec.band.z}{" "}× an EWMA estimate of the model&apos;s own
             out-of-sample error from an expanding-window backtest — refit on everything up to week t, predict week t,
             score, roll forward. No future data ever touches a fit, so the width is what this model actually delivered,
             not what a distributional assumption would flatter it into claiming.</p>
@@ -750,10 +750,10 @@ export default async function ResearchPage() {
             call an auction, its band says so in basis points. Read the band before the point estimate.</p>
 
             {spec.target_from_calendar
-              ? <p><b style={{ color: "var(--fg)" }}>Target auction dates</b> are BB&apos;s published auction calendar
+              ? <p><b style={{ color: "var(--fg)" }}>Target auction dates</b>{" "}are BB&apos;s published auction calendar
                 where it holds a date after the last print, and otherwise inferred from the median recent gap between
                 prints. Expect inferred ones to shift around holidays.</p>
-              : <p><b style={{ color: "var(--fg)" }}>Target auction dates are inferred</b> from the median recent gap between
+              : <p><b style={{ color: "var(--fg)" }}>Target auction dates are inferred</b>{" "}from the median recent gap between
                 prints, not from BB&apos;s published auction calendar. Expect them to shift around holidays.</p>}
 
             <p style={{ color: "var(--fg-dim)" }}><b style={{ color: "var(--fg)" }}>Method.</b> Everything here is

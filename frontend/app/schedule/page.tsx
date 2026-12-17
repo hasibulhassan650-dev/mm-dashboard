@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { api, exportUrl } from "@/lib/api";
 import type { Product, ScheduleByProduct, ScheduleMonth, ScheduleSummary } from "@/lib/api";
 import { Panel } from "@/components/terminal/ui";
@@ -43,7 +44,7 @@ export default async function SchedulePage({
         <Panel title="Redemption & Coupon Schedule" span={12}>
           <p style={{ fontSize: 13, color: "var(--warn)", margin: 0 }}>
             The schedule endpoint returned nothing. Either the data service could not be reached, or the
-            API is behind this site and <code>/api/flows/by-product</code> needs the API project redeployed.
+            API is behind this site and <code>/api/flows/by-product</code>{" "}needs the API project redeployed.
             It is not an empty schedule. No figures are shown rather than zeros, which would read as
             &ldquo;nothing matures&rdquo;.
           </p>
@@ -106,8 +107,8 @@ export default async function SchedulePage({
           </p>
           <p style={{ marginBottom: 0 }}>
             <b style={{ color: "var(--info)" }}>Auctions are known only to {cut ?? "—"}.</b>{" "}
-            Bangladesh Bank publishes its auction calendar about a year ahead; beyond that the
-            auction column is marked <i>not published</i> rather than zero, because &ldquo;no
+            Bangladesh Bank&apos;s published auction calendar stops there; beyond it the
+            auction column is marked <i>not published</i>{" "}rather than zero, because &ldquo;no
             auction&rdquo; and &ldquo;BB has not said yet&rdquo; are different claims and only
             the second is true. Redemptions and coupons run the full horizon — they are fixed
             by securities already on issue.
@@ -256,9 +257,9 @@ export default async function SchedulePage({
               <tfoot>
                 <tr style={{ borderTop: "2px solid var(--border)", fontWeight: 600 }}>
                   <td>{years}Y total</td>
-                  {products.map((p) => cell(t.redemption[p]))}
+                  {products.map((p) => <Fragment key={p}>{cell(t.redemption[p])}</Fragment>)}
                   {cell(t.redemption.total)}
-                  {products.map((p) => cell(t.coupon[p]))}
+                  {products.map((p) => <Fragment key={p}>{cell(t.coupon[p])}</Fragment>)}
                   {cell(t.coupon.total)}
                   {cell(t.inflow_total)}
                   {cell(t.auction.total, "neg")}
@@ -304,7 +305,7 @@ export default async function SchedulePage({
                   <tr key={f.fiscal_year}>
                     <td className="mono">{f.fiscal_year}</td>
                     <td className="r mono">{f.months}</td>
-                    {products.map((p) => cell(f.redemption[p]))}
+                    {products.map((p) => <Fragment key={p}>{cell(f.redemption[p])}</Fragment>)}
                     {cell(f.redemption.total)}
                     {cell(f.coupon.total)}
                     {cell(f.inflow_total)}
@@ -356,7 +357,7 @@ function MonthRow({ m, products, couponProducts, cell, cum }: {
         </Link>
         <span style={{ marginLeft: 6, fontSize: 10, color: "var(--fg-mute)" }}>{m.fiscal_year}</span>
       </td>
-      {products.map((p) => cell(m.redemption[p]))}
+      {products.map((p) => <Fragment key={p}>{cell(m.redemption[p])}</Fragment>)}
       {cell(m.redemption.total)}
       {products.map((p) => (
         <td key={`c${p}`} className="r mono">

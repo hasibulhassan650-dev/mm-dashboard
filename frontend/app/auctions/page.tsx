@@ -73,7 +73,7 @@ export default async function AuctionsPage({
       </div>
 
       {next ? <NextAuction data={next} /> : <Unavailable what="next-auction notice">
-        The data service did not answer, so whether an auction is due is <b>unknown</b> — not &quot;none due&quot;.
+        The data service did not answer, so whether an auction is due is <b>unknown</b>{" "}— not &quot;none due&quot;.
       </Unavailable>}
 
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
@@ -142,7 +142,7 @@ export default async function AuctionsPage({
           <p style={{ margin: 0, padding: "8px 12px", fontSize: 11.5, color: "var(--fg-mute)",
                       borderTop: "1px solid var(--border)", lineHeight: 1.7 }}>
             <b style={{ color: "var(--fg)" }}>Notified</b> is the amount BB offered;
-            {" "}<b style={{ color: "var(--fg)" }}>accepted</b> is what BB took, and the cash the
+            {" "}<b style={{ color: "var(--fg)" }}>accepted</b>{" "}is what BB took, and the cash the
             market actually paid. They differ on a devolved or under-subscribed auction, so only
             accepted is a cash flow. The average cut-off is weighted by amount accepted — a
             35,000 cr bill and a 500 cr FRTB are not equal observations of &ldquo;the average
@@ -190,7 +190,7 @@ export default async function AuctionsPage({
           </div>
           <p style={{ margin: 0, padding: "8px 12px", fontSize: 11.5, color: "var(--fg-mute)",
                       borderTop: "1px solid var(--border)", lineHeight: 1.7 }}>
-            A <b style={{ color: "var(--warn)" }}>PLANNED</b> row is BB&rsquo;s calendar target,
+            A <b style={{ color: "var(--warn)" }}>PLANNED</b>{" "}row is BB&rsquo;s calendar target,
             not a settled amount — its accepted, cut-off and cover cells are blank because the
             auction has not happened. <b style={{ color: "var(--fg)" }}>Bid/Cover</b> is bids
             over accepted, and is left blank where bids are unknown or exactly equal accepted: in

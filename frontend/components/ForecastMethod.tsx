@@ -62,7 +62,7 @@ export default function ForecastMethod({ fc, label }: { fc: ForecastPayload; lab
         <Panel title="How the Yield Curve Is Forecast" span={12}
           sub="what is predicted, from what data, by which models, and how every claim of skill is checked · every figure on this section is read from the code or from the stored forecast run">
           <div style={body}>
-            <p><B>No yield curve is fitted.</B> There is no Nelson-Siegel curve, no spline and no
+            <p><B>No yield curve is fitted.</B>{" "}There is no Nelson-Siegel curve, no spline and no
             constraint that neighbouring tenors line up. Each tenor&apos;s <B>next primary-auction cutoff
             yield</B> is forecast <B>separately, one auction ahead</B>. The &quot;curve&quot; of forecasts
             on this page is simply those separate forecasts read from short to long, so two adjacent tenors
@@ -95,7 +95,7 @@ export default function ForecastMethod({ fc, label }: { fc: ForecastPayload; lab
             and <M>{spec.lookback_years.bonds}</M> years otherwise. The longer bond window exists because bonds
             auction roughly monthly, so a short window leaves too few scored forecasts to tell skill from luck.
             See <Term t="Lookback Window" />.</p>
-            <p><B>No look-ahead.</B> Every input for auction t is something a bidder could have known before
+            <p><B>No look-ahead.</B>{" "}Every input for auction t is something a bidder could have known before
             bidding. Anything measured at auction t (its own cutoff, offered, accepted) enters only as a lag.
             The anchor is matched strictly to bill prints from an earlier date, because a bond and a bill can
             auction on the same day and that day&apos;s bill result is not knowable when the bond is bid.</p>
@@ -162,7 +162,7 @@ export default function ForecastMethod({ fc, label }: { fc: ForecastPayload; lab
         <Panel title="The Band, and Whether It Holds" span={6}>
           <div style={body}>
             <p><B>Construction.</B> Band = forecast ± <M>{spec.band.z}</M> × σ, where σ is an{" "}
-            <Term t="EWMA Volatility">exponentially-weighted</Term> root-mean-square of the model&apos;s own
+            <Term t="EWMA Volatility">exponentially-weighted</Term>{" "}root-mean-square of the model&apos;s own
             out-of-sample errors, weight <M>{spec.band.ewma_lambda}</M> per step of age. Recent misses count
             more, so the band widens when the market turns volatile. If a model has too few errors for that
             estimate, the band falls back to <M>{spec.band.fallback_z}</M> × the RMSE of the most recent{" "}
@@ -202,14 +202,14 @@ export default function ForecastMethod({ fc, label }: { fc: ForecastPayload; lab
               {spec.verdict.dm_hln_correction
                 ? ", the Harvey-Leybourne-Newbold small-sample correction and a t reference distribution"
                 : ""}. Shown as the p-value in the backtest table.</li>
-              <li style={item}><B>The verdict.</B> &quot;Worse than naive&quot; if the whole range is below
+              <li style={item}><B>The verdict.</B>{" "}&quot;Worse than naive&quot; if the whole range is below
               zero. &quot;Real edge&quot; (<M>established</M>) only if the whole range is above zero{" "}
               <i>and</i> the p-value is below <M>{spec.verdict.dm_alpha}</M>. Anything else is &quot;could be
               luck&quot;.</li>
               <li style={item}><B>Many tests at once.</B> Screening many model-by-tenor comparisons manufactures
               winners by chance, so <Term t="Multiple Testing">Benjamini-Hochberg</Term> at q ={" "}
               <M>{spec.verdict.fdr_q}</M> is applied, but only to the pre-specified primary hypothesis:{" "}
-              <M>{spec.primary_model}</M> beats naive, tested across tenors. It was chosen from a mechanism
+              <M>{spec.primary_model}</M>{" "}beats naive, tested across tenors. It was chosen from a mechanism
               before it was tested. A primary-model &quot;real edge&quot; that fails the correction is
               demoted to &quot;could be luck&quot;.</li>
               <li style={item}><B>Everything else is exploratory.</B> Any other model that clears the verdict rule is
@@ -286,10 +286,10 @@ export default function ForecastMethod({ fc, label }: { fc: ForecastPayload; lab
               <li style={item}><B>One auction ahead only.</B> There is no multi-step path and no forecast of
               where a tenor will be after the next one.</li>
               {spec.target_from_calendar
-                ? <li style={item}><B>The calendar date can still be an estimate.</B> It is BB&apos;s calendar date
+                ? <li style={item}><B>The calendar date can still be an estimate.</B>{" "}It is BB&apos;s calendar date
                   where the calendar holds one after the last print, and the median gap between prints where it
                   does not.</li>
-                : <li style={item}><B>The calendar date is estimated</B> from the median gap between prints, not
+                : <li style={item}><B>The calendar date is estimated</B>{" "}from the median gap between prints, not
                   taken from BB&apos;s calendar.</li>}
               <li style={item}><B>Samples are small for bonds.</B> {hasData
                 ? <>Scored auctions per non-bill tenor: <M>{range(nBonds, String)}</M>, against{" "}

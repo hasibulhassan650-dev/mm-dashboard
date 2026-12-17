@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { LiquidityForecastDay } from "@/lib/api";
-import { fmtCrore, fmtDate } from "@/lib/format";
+import { fmtCrore, fmtDate, fmtNum } from "@/lib/format";
 
 /**
  * The day-by-day ladder, with each row expandable into the OMO products behind
@@ -35,7 +35,7 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
   }
 
   const num = (v: number, cls: string) =>
-    <td className={`r mono ${cls}`}>{v ? fmtCrore(v) : ""}</td>;
+    <td className={`r mono ${cls}`}>{v ? fmtNum(v) : ""}</td>;   // the unit is in the column heading
 
   return (
     <div className="table-wrap" style={{ maxHeight: 560, overflowY: "auto" }}>
@@ -63,8 +63,8 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
             // point: treating the two as the same thing is what went wrong.
             const rollOnly = !d.omo_complete && d.omo_known;
             return (
-              <>
-                <tr key={d.date} onClick={() => anyItems && toggle(d.date)}
+              <Fragment key={d.date}>
+                <tr onClick={() => anyItems && toggle(d.date)}
                     style={{ cursor: anyItems ? "pointer" : "default",
                              background: isOpen ? "var(--accent-soft)" : undefined }}>
                   <td style={{ color: "var(--fg-mute)", fontSize: 10 }}>
@@ -86,11 +86,12 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
                     ? <td className="r" style={{ color: "var(--info)", fontSize: 10.5 }}
                           title="BB has not published an auction calendar this far out">not pub.</td>
                     : num(d.auction_out_crore, "neg")}
-                  <td className="r mono" style={{ fontWeight: 600,
-                        color: d.net_crore < 0 ? "var(--warn)" : "var(--info)" }}>
-                    {fmtCrore(d.net_crore)}
+                  <td className="r mono" title={blindAuction ? "Receipts less roll-off only: BB has published no auctions for this day" : undefined}
+                      style={{ fontWeight: blindAuction ? 400 : 600,
+                        color: blindAuction ? "var(--fg-mute)" : d.net_crore < 0 ? "var(--warn)" : "var(--info)" }}>
+                    {fmtNum(d.net_crore)}
                   </td>
-                  <td className="r mono" style={{ fontWeight: 600 }}>{fmtCrore(d.cum_net_crore)}</td>
+                  <td className="r mono" style={{ fontWeight: 600 }}>{fmtNum(d.cum_net_crore)}</td>
                   <td style={{ fontSize: 11 }}>
                     {blindOmo
                       ? <span style={{ color: "var(--info)" }}>no OMO data</span>
@@ -99,7 +100,7 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
                                 title={d.omo_coverage === "future"
                                   ? "BB has not acted yet — the net is roll-off only"
                                   : "BB has not published this day's operations yet — the net is roll-off only"}>
-                            roll-off only
+                            {blindAuction ? "auctions unknown" : "roll-off only"}
                           </span>
                         : <span style={{ color: "var(--fg-mute)" }}>
                             {anyItems ? `${anyItems} OMO line${anyItems === 1 ? "" : "s"}` : "—"}
@@ -107,7 +108,7 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
                   </td>
                 </tr>
                 {isOpen && (
-                  <tr key={`${d.date}-x`}>
+                  <tr>
                     <td colSpan={10} style={{ background: "var(--bg-elev)", padding: "10px 14px" }}>
                       <div style={{ display: "flex", gap: 24, flexWrap: "wrap", fontSize: 12 }}>
                         <Side title="Dealt — BB lends (injects)" items={newIn}
@@ -129,19 +130,19 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
                           </div>
                           <div style={{ marginTop: 5, lineHeight: 1.8 }}>
                             <div>OMO roll-off <b style={{ color: d.omo_roll_net_crore < 0 ? "var(--neg)" : "var(--pos)" }}>
-                              {fmtCrore(d.omo_roll_net_crore)}</b> cr</div>
+                              {fmtCrore(d.omo_roll_net_crore)}</b></div>
                             <div>OMO net flow <b style={{ color: d.omo_net_crore < 0 ? "var(--neg)" : "var(--pos)" }}>
-                              {fmtCrore(d.omo_net_crore)}</b> cr
+                              {fmtCrore(d.omo_net_crore)}</b>
                               {rollOnly && <span style={{ color: "var(--warn)", fontSize: 10.5 }}> (roll-off only)</span>}
                             </div>
                             <div>Govt inflow <b style={{ color: "var(--pos)" }}>
-                              {fmtCrore(d.govt_inflow_crore)}</b> cr</div>
+                              {fmtCrore(d.govt_inflow_crore)}</b></div>
                             <div>Auction out <b style={{ color: "var(--neg)" }}>
-                              {fmtCrore(d.auction_out_crore)}</b> cr</div>
+                              {fmtCrore(d.auction_out_crore)}</b></div>
                             <div style={{ borderTop: "1px solid var(--border)", marginTop: 4,
                                           paddingTop: 4 }}>
                               Total <b style={{ color: d.net_crore < 0 ? "var(--warn)" : "var(--info)" }}>
-                                {fmtCrore(d.net_crore)}</b> cr
+                                {fmtCrore(d.net_crore)}</b>
                             </div>
                           </div>
                           <Link href={`/drilldown?date=${d.date}`}
@@ -153,7 +154,7 @@ export default function LadderTable({ days, omoDataFrom, auctionHorizon }: {
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             );
           })}
         </tbody>

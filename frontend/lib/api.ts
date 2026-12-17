@@ -612,6 +612,8 @@ export interface GuardianLedger {
   open: LedgerIssue[];
   open_defects: number;
   open_waiting: number;
+  /** All-time counts; the lists below stop at the request's limit. Absent from an older API. */
+  resolved_total?: number | null; repairs_total?: number | null;
   resolved: LedgerResolved[];
   repairs: LedgerRepair[];
 }
@@ -968,7 +970,15 @@ export interface FlowRow {
   auction_outflow_confirmed_mill: number; net_borrowing_bdt_mill: number;
   coupon_payment_count: number; inflow_security_count: number; data_complete: boolean;
   buyback_inflow_bdt_mill?: number | null; sukuk_inflow_bdt_mill?: number | null; auction_outflow_best_mill?: number | null;
+  /** false beyond BB's published auction calendar: the outflow there is unknown, not zero. Absent from an older API. */
+  auction_known?: boolean | number | null;
 }
+
+/** Cash banks pay at auction that day, in BDT mn: the figure net_borrowing is computed from (sale value, else allotted, else offered). */
+export const auctionCash = (r: FlowRow): number =>
+  r.auction_outflow_best_mill ?? (r.auction_outflow_confirmed_mill || r.auction_outflow_planned_mill);
+/** Whether BB's calendar reaches this day (an API that does not say is treated as knowing). */
+export const auctionKnown = (r: FlowRow): boolean => r.auction_known == null || Boolean(r.auction_known);
 
 /** An OMO tranche maturing. `direction` is the ORIGINAL operation;
  *  `liquidity_effect` is what it does to the market on the maturity date, and

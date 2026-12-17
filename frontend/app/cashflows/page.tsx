@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, auctionCash, auctionKnown } from "@/lib/api";
 import Link from "next/link";
 import { fmtDate, fmtNum, todayDhaka } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
@@ -33,15 +33,18 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
   const today = todayDhaka();
   const todayRow = [...flows].reverse().find((r) => r.flow_date <= today) ?? flows[flows.length - 1];
   const upcoming = flows.filter((r) => r.flow_date >= today).slice(0, 30);
-  // The outflow net borrowing is computed from (the result where BB published one, else the offered amount).
-  const outOf = (r: typeof flows[number]) => r.auction_outflow_best_mill ?? (r.auction_outflow_confirmed_mill || r.auction_outflow_planned_mill);
   // Running cumulative net borrowing. Anchored at the FIRST ROW SHOWN, never
   // carried in from rows off-screen: a running total whose starting point you
   // cannot see tells you nothing. One heavy day is survivable; six in a row is
   // the thing worth seeing, and only the cumulative shows it.
   let run = 0;
   const upcomingCum = upcoming.map((r) => (run += r.net_borrowing_bdt_mill ?? 0));
-  const windowCum = rangeFlows.reduce((s, r) => s + (r.net_borrowing_bdt_mill ?? 0), 0);
+  // A net needs both sides. Past the last auction BB has published the outflow is unknown, and summing inflow alone there
+  // showed '-159,164 cr, govt net repayer' for a window that ran four months beyond the calendar. Stop where BB's calendar stops.
+  const knownFlows = rangeFlows.filter(auctionKnown);
+  const windowCum = knownFlows.reduce((s, r) => s + (r.net_borrowing_bdt_mill ?? 0), 0);
+  const knownTo = knownFlows.length ? knownFlows[knownFlows.length - 1].flow_date : null;
+  const cutShort = knownFlows.length < rangeFlows.length;
   // Crore, as on every other page (1 cr = 10 mn). Was 'k mn' (thousand million): '20.0k mn' for 2,000 cr (audit A3-07).
   const cr = (mn: number | null | undefined) => fmtNum(mn == null ? null : mn / 10, 0);
   const otherIn = (r: typeof flows[number]) => (r.sukuk_inflow_bdt_mill ?? 0) + (r.buyback_inflow_bdt_mill ?? 0);
@@ -88,9 +91,10 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
       {todayRow && (
         <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Today Banks Receive</span></div><div className="kpi-val"><span className="kpi-num pos">{cr(todayRow.total_inflow_bdt_mill)}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">maturities, coupons, sukuk, buyback · {fmtDate(todayRow.flow_date)}</div></div>
-          <div className="kpi"><div className="kpi-top"><span className="kpi-label">Today Banks Pay</span></div><div className="kpi-val"><span className="kpi-num neg">{cr(outOf(todayRow))}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">auction settlements</div></div>
+          <div className="kpi"><div className="kpi-top"><span className="kpi-label">Today Banks Pay</span></div><div className="kpi-val"><span className="kpi-num neg">{cr(auctionCash(todayRow))}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">auction settlements</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Net Govt Borrowing</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: todayRow.net_borrowing_bdt_mill > 0 ? "var(--warn)" : "var(--info)" }}>{cr(todayRow.net_borrowing_bdt_mill)}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">pay − receive · {side(todayRow.net_borrowing_bdt_mill)}</div></div>
-          <div className="kpi"><div className="kpi-top"><span className="kpi-label">Window Net Govt Borrowing</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: windowCum > 0 ? "var(--warn)" : "var(--pos)" }}>{cr(windowCum)}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">{fmtDate(range.from)} → {fmtDate(range.to)} · {side(windowCum)} over the window</div></div>
+          <div className="kpi"><div className="kpi-top"><span className="kpi-label">Window Net Govt Borrowing</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: windowCum > 0 ? "var(--warn)" : "var(--pos)" }}>{knownTo ? cr(windowCum) : "—"}</span>{knownTo && <span className="kpi-unit">cr</span>}</div><div className="kpi-sub">{!knownTo ? "BB has published no auction calendar for this window, so a net is unknown"
+            : <>{fmtDate(range.from)} → {fmtDate(cutShort ? knownTo : range.to)} · {side(windowCum)}{cutShort ? " · stops where BB's auction calendar ends" : " over the window"}</>}</div></div>
         </div>
       )}
 
@@ -105,7 +109,8 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
               <thead><tr><th>Date</th><th className="r">Maturity (cr)</th><th className="r">Coupon (cr)</th><th className="r" title="Government sukuk (BGIS) principal/profit and bond buyback cash">Sukuk + Buyback (cr)</th><th className="r">Banks Receive (cr)</th><th className="r">Auction Settlement (cr)</th><th className="r" title="Auction settlement minus what banks receive: ▲ the government takes cash from the market">Net Govt Borrowing (cr)</th><th className="r">Cumulative (cr)</th><th>Status</th></tr></thead>
               <tbody>
                 {upcoming.map((r, i) => {
-                  const outflow = outOf(r);
+                  const outflow = auctionCash(r);
+                  const known = auctionKnown(r);
                   const isToday = r.flow_date === today;
                   return (
                     <tr key={i} style={isToday ? { background: "var(--accent-soft)" } : undefined}>
@@ -114,11 +119,13 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
                       <td className="r mono">{cr(r.coupon_inflow_bdt_mill)}</td>
                       <td className="r mono">{cr(otherIn(r))}</td>
                       <td className="r mono">{cr(r.total_inflow_bdt_mill)}</td>
-                      <td className="r mono neg">{cr(outflow)}</td>
-                      <td className="r mono">{r.net_borrowing_bdt_mill === 0 ? cr(0)
+                      {known ? <td className="r mono neg">{cr(outflow)}</td>
+                        : <td className="r" style={{ color: "var(--info)", fontSize: 10.5 }} title="BB has not published an auction calendar this far out: unknown, not zero">not pub.</td>}
+                      <td className="r mono">{!known ? "—" : r.net_borrowing_bdt_mill === 0 ? cr(0)
                         : <span className={r.net_borrowing_bdt_mill > 0 ? "neg" : "pos"}>{r.net_borrowing_bdt_mill > 0 ? "▲" : "▼"} {cr(Math.abs(r.net_borrowing_bdt_mill))}</span>}</td>
-                      <td className="r mono" style={{ fontWeight: 600, color: upcomingCum[i] > 0 ? "var(--warn)" : "var(--pos)" }}>{cr(upcomingCum[i])}</td>
-                      <td>{r.data_complete ? "✓" : <span style={{ color: "var(--warn)" }} title="An auction on this day still carries the offered (planned) amount, or an event is missing data">provisional</span>}</td>
+                      <td className="r mono" style={{ fontWeight: 600, color: upcomingCum[i] > 0 ? "var(--warn)" : "var(--pos)" }}>{known ? cr(upcomingCum[i]) : "—"}</td>
+                      <td>{!known ? <span style={{ color: "var(--info)" }} title="Coupons and redemptions are fixed; BB has not published auctions for this day, so no net is shown">receipts only</span>
+                        : r.data_complete ? "✓" : <span style={{ color: "var(--warn)" }} title="An auction on this day still carries the offered (planned) amount, or an event is missing data">provisional</span>}</td>
                     </tr>
                   );
                 })}

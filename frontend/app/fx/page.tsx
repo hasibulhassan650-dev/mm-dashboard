@@ -56,7 +56,7 @@ export default async function FxPage({ searchParams }: { searchParams: Promise<{
         <div className="panel" style={{ padding: 14, marginBottom: "var(--gap)", borderColor: "var(--warn)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
             <b style={{ fontSize: 13 }}>Press report vs Bangladesh Bank&apos;s page — not yet on BB&apos;s page, or differing from it</b>
-            <span style={{ fontSize: 11, color: "var(--fg-mute)" }}>news, not BB data · never totalled or charted · {news.matched} other press reports agree with BB&apos;s table</span>
+            <span style={{ fontSize: 11, color: "var(--fg-mute)" }}>news, not BB data · never totalled or charted · {news.matched}{" "}other press reports agree with BB&apos;s table</span>
           </div>
           {news.checks.map((c, i) => (
             <div key={i} style={{ fontSize: 12.5, padding: "5px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>

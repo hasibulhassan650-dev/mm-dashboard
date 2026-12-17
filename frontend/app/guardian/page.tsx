@@ -14,6 +14,10 @@ function ago(iso: string | null | undefined): string {
   if (h < 48) return `${Math.round(h)}h`;
   return `${Math.round(h / 24)}d`;
 }
+/** "3h ago", but "just now", never "just now ago". */
+const since = (iso: string | null | undefined) => { const a = ago(iso); return /\d/.test(a) ? `${a} ago` : a; };
+/** The all-time count, or "40+" when an older API sends only a capped list. */
+const total = (n: number | null | undefined, shown: number) => n ?? (shown >= 40 ? `${shown}+` : shown);
 
 function when(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -49,12 +53,12 @@ export default async function GuardianPage() {
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Resolved</span></div>
-          <div className="kpi-val"><span className="kpi-num">{g.resolved.length}</span></div>
-          <div className="kpi-sub">most recent {g.resolved.length ? ago(g.resolved[0].resolved_at) : "—"} ago</div>
+          <div className="kpi-val"><span className="kpi-num">{total(g.resolved_total, g.resolved.length)}</span></div>
+          <div className="kpi-sub">most recent {g.resolved.length ? since(g.resolved[0].resolved_at) : "—"}</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Auto-Repairs</span></div>
-          <div className="kpi-val"><span className="kpi-num">{g.repairs.length}</span></div>
+          <div className="kpi-val"><span className="kpi-num">{total(g.repairs_total, g.repairs.length)}</span></div>
           <div className="kpi-sub">rows fixed without a human</div>
         </div>
       </div>
@@ -124,7 +128,7 @@ export default async function GuardianPage() {
                   <tr key={i}>
                     <td><span className="pill-inst">{r.table}</span></td>
                     <td style={{ color: "var(--fg-dim)" }}>{r.message?.slice(0, 110)}</td>
-                    <td className="r mono">{ago(r.resolved_at)} ago</td>
+                    <td className="r mono">{since(r.resolved_at)}</td>
                     <td className="mono" style={{ fontSize: 11, color: "var(--pos)" }}>{r.resolution}</td>
                   </tr>
                 ))}
@@ -148,7 +152,7 @@ export default async function GuardianPage() {
                   <tr key={i}>
                     <td className="mono" style={{ fontSize: 11 }}>{r.change_class}</td>
                     <td style={{ color: "var(--fg-dim)", fontSize: 11.5 }}>{r.detail}</td>
-                    <td className="r mono">{ago(r.changed_utc)} ago</td>
+                    <td className="r mono">{since(r.changed_utc)}</td>
                   </tr>
                 ))}
                 {g.repairs.length === 0 && (

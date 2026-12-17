@@ -137,10 +137,10 @@ export default function OmoMaturityLadderPanel({ data }: { data: Ladder }) {
         injects</b> and a new SDF <b style={{ color: "var(--warn)" }}>absorbs</b>. At
         {" "}<i>maturity</i> the signs reverse — the repo is repaid so cash leaves, the SDF is
         returned so cash arrives. <b style={{ color: "var(--fg)" }}>Net roll-off</b> is the
-        maturity legs only, the funding cliff; <b style={{ color: "var(--fg)" }}>Net OMO flow</b> is
+        maturity legs only, the funding cliff; <b style={{ color: "var(--fg)" }}>Net OMO flow</b>{" "}is
         all four legs, what actually happened to liquidity. Where BB has not published a day&rsquo;s
         operations the dealt columns read &ldquo;—&rdquo; and the basis says
-        {" "}<i>roll-off only</i> — absent, not zero. Blank product cells mean that product had
+        {" "}<i>roll-off only</i>{" "}— absent, not zero. Blank product cells mean that product had
         nothing on that leg. Derived from live tranches; BB&rsquo;s printed maturities are
         reconciled against this weekly by the deep audit.
       </p>

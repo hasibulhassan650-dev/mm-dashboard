@@ -126,7 +126,9 @@ export default async function IslamicPage() {
               Islamic-finance counterpart of a yield, and the figure to hold against a T-Bill
               cut-off of the same tenor. <b style={{ color: "var(--fg)" }}>PSR</b> is the
               profit-sharing ratio with the government: a split, not a rate, so it is never
-              averaged or charted.
+              averaged or charted. BB cuts its weighted average to one decimal (a single bid at
+              6.08% is printed as 6.00%), so an EPR can sit just below its own range, and the true
+              average and the gap to the T-Bill can be up to 10bp higher than shown.
             </p>
             <p style={{ margin: "6px 0 0" }}>
               <b style={{ color: "var(--fg)" }}>vs T-Bill</b> compares the EPR with the last

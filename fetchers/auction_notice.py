@@ -12,7 +12,7 @@ from typing import Dict, Optional
 _MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august", "september",
                                        "october", "november", "december"], 1)}
 _HELD = re.compile(r"held\s+on\s+(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", re.I)
-_REMAIN = re.compile(r"Remaining\s+(\d+(?:\.\d+)?)\s*years?", re.I)
+_REMAIN = re.compile(r"Remaining\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*years?", re.I)   # pr14440: 'Remaining for 10.36 Years'
 _FRTB = re.compile(r"FRTB", re.I)
 _FACE = re.compile(r"(\d[\d,]*\.\d\d)\s*\S+\s+UvKvi\s+AwfwnZ")           # '2,750.00 <crore> Takar nominal (Face Value)'
 _ISIN = re.compile(r"\b(BD[0-9A-Z]{10})\b")

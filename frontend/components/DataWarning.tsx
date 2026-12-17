@@ -180,7 +180,8 @@ export function SourceChangeNotice() {
   // (they stay in the hover text), and the text is cut at a word, never mid-word (was a hard 60-character slice that
   // printed 'pr14381', 'omo-coverage', '...no OMO operati', audit A3-08).
   const LABEL: Record<string, string> = { bgiib: "BGIIB", "omo-coverage": "OMO", "omo-ledger": "OMO ledger",
-    "calendar-list": "Holiday calendar", sukuk: "Sukuk", fxrates: "Exchange rates", fxmarket: "Interbank FX" };
+    "calendar-list": "Holiday calendar", "news-source": "News feed", "news-watch": "News watch", "pc-silent": "Desk PC",
+    "auction-notice": "Auction notice", doctor: "Automatic repair", sukuk: "Sukuk", fxrates: "Exchange rates", fxmarket: "Interbank FX" };
   const readable = (m: string) => {
     const [head, ...rest] = m.split(":");
     let body = rest.join(":").replace(/^\s*pr\d+:\s*/, "").replace(/\(?https?:\/\/\S+\)?/g, "").replace(/\s+/g, " ").trim();
@@ -286,8 +287,17 @@ export function WaitingNotice() {
               fxmarket: "interbank FX", fxrates: "exchange rates",
               callmoney: "call money", refrate: "reference rates",
               omo: "OMO operations", yields: "auction results",
-              secondary: "secondary market" } as Record<string, string>)[m2] ?? m2;
+              secondary: "secondary market", calendar: "next year's holiday list",
+              "fx-news": "dollar sales the press reported", sukuk: "sukuk results", bgiib: "Islamic bond results",
+              "bb-outage": "BB's website" } as Record<string, string>)[m2] ?? m2;
   };
+  // One entry per thing waited for: three press reports of dollar sales printed as "fx-news · fx-news · fx-news".
+  const groups = new Map<string, { n: number; age: number; messages: string[] }>();
+  for (const w of items) {
+    const k = label(w.message);
+    const g = groups.get(k) ?? { n: 0, age: 0, messages: [] };
+    groups.set(k, { n: g.n + 1, age: Math.max(g.age, w.age_days ?? 0), messages: [...g.messages, w.message] });
+  }
   return (
     <div style={{
       background: "color-mix(in oklab, var(--info) 8%, var(--panel))",
@@ -298,11 +308,11 @@ export function WaitingNotice() {
     }}>
       <span style={{ color: "var(--info)", fontWeight: 600 }}>Waiting on Bangladesh Bank:</span>
       <span>
-        {items.map((w, i) => (
-          <span key={i} title={w.message}>
+        {[...groups].map(([name, g], i) => (
+          <span key={name} title={g.messages.join("\n")}>
             {i > 0 && " · "}
-            {label(w.message)}
-            {w.age_days != null && w.age_days > 0 && <span style={{ color: "var(--fg-mute)" }}> ({w.age_days}d)</span>}
+            {name}{g.n > 1 && ` ×${g.n}`}
+            {g.age > 0 && <span style={{ color: "var(--fg-mute)" }}> ({g.age}d)</span>}
           </span>
         ))}
       </span>

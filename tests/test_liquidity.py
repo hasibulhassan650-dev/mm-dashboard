@@ -603,3 +603,57 @@ class TestTheDrilldownCumulative:
         src = open(os.path.join(_ROOT, "api", "routers", "flows.py"), encoding="utf-8").read()
         assert "cumulative_window" in src and '"cumulative": cumulative' in src
         assert "cum_from is after the date" in src and hasattr(flows, "get_drilldown")
+
+
+class TestTheLadderBooksTheCashPaid:
+    """17-Dec-2026: one page said auctions took 1,500 cr (face) and 1,357 cr (cash) on the same day. Banks fund the cash, so
+    every net on the site must use it; the drilldown, the ladder and daily_net_flow must give one number."""
+
+    DAY = D(2026, 12, 17)
+
+    def _seed(self):
+        from engines.aggregation import build_daily_flows
+        eng, s = _mem()
+        ev = [dict(auction_date=D(2026, 12, 15), settlement_date=self.DAY, security_type="T_BOND", tenor_label="10Y",
+                   fiscal_year="2026-27", offered_amount_bdt_mill=15000.0, accepted_amount_bdt_mill=15000.0,
+                   sale_value_bdt_mill=13572.1, outflow_status="CONFIRMED"),
+              # still to be held: the old 'confirmed or planned' dropped it because the bond above had a result
+              dict(auction_date=D(2026, 12, 15), settlement_date=self.DAY, security_type="T_BILL", tenor_label="91D",
+                   fiscal_year="2026-27", offered_amount_bdt_mill=5000.0, outflow_status="PLANNED")]
+        for e in ev:
+            s.add(AuctionEvent(**e))
+        for row in build_daily_flows([], [], ev):
+            s.add(DailyNetFlow(**row))
+        s.commit()
+        return eng, s
+
+    def test_ladder_drilldown_and_cash_flows_give_one_number(self):
+        _, s = self._seed()
+        stored = s.query(DailyNetFlow).filter_by(flow_date=self.DAY).one()
+        assert stored.auction_outflow_best_mill == 18572.1
+        row = _day(liquidity_ladder(s, date_from=str(self.DAY), date_to=str(self.DAY), today=self.DAY), str(self.DAY))
+        liq = day_detail(s, str(self.DAY))["liquidity"]
+        assert row["auction_out_crore"] == liq["auction_outflow_crore"] == 1857.21
+        assert row["net_crore"] == liq["total_net_crore"] == -1857.21 == -round(stored.net_borrowing_bdt_mill / 10, 2)
+
+
+class TestCashFlowsPageStopsAtTheCalendar:
+    """Past BB's last published auction the outflow is unknown. The page marked those days complete and summed inflow alone
+    into 'govt net repayer 159,164 cr'."""
+
+    PAGE = open(os.path.join(_ROOT, "frontend", "app", "cashflows", "page.tsx"), encoding="utf-8").read()
+    CHART = open(os.path.join(_ROOT, "frontend", "components", "CashFlowChart.tsx"), encoding="utf-8").read()
+
+    def test_the_net_sums_only_days_with_both_sides_known(self):
+        assert "rangeFlows.filter(auctionKnown)" in self.PAGE
+        assert "const windowCum = knownFlows.reduce" in self.PAGE
+        assert "auctionKnown(r) ? cr(r.net_borrowing_bdt_mill) : null" in self.CHART
+
+    def test_one_definition_of_the_outflow(self):
+        assert "auctionCash(r)" in self.CHART and "auctionCash(r)" in self.PAGE
+        for src in (self.PAGE, self.CHART):
+            assert "auction_outflow_" not in src, "use auctionCash(), not a second precedence"
+
+    def test_the_api_says_where_the_calendar_ends(self):
+        src = open(os.path.join(_ROOT, "api", "routers", "flows.py"), encoding="utf-8").read()
+        assert "(SELECT MAX(settlement_date) FROM auction_events) AS auction_known" in src

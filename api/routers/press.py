@@ -105,18 +105,33 @@ def get_press(days: int = Query(60, ge=1, le=400), limit: int = Query(300, ge=1,
         # than a standing notice: it must only speak when a release has no
         # stored auction. Left as written, it kept announcing a coverage gap
         # that had been closed — a banner that is wrong is worse than none.
-        bg = session.execute(text("""
-            SELECT COUNT(*) FROM press_releases p
-            WHERE p.category IN ('BGIIB', 'SUKUK')
+        # BGIIB only: a Sukuk release never has a bgiib_auctions row (it has its own table and its own check in validate.py), and
+        # counting two of them told the desk to act on 3 releases when one was short, and that one is BB's: it lists the 10-Nov
+        # result and never served the PDF, which the Doctor proved and recorded.
+        try:
+            holes = {str(r[0])[:10] for r in session.execute(text("SELECT absent_date FROM data_absences WHERE dataset = 'bgiib'"))}
+        except Exception:
+            session.rollback()
+            holes = set()
+        missing = [str(r[0] or r[1])[:10] for r in session.execute(text("""
+            SELECT p.subject_date, p.published_date FROM press_releases p
+            WHERE p.category = 'BGIIB'
               AND LOWER(p.title) NOT LIKE '%notice%'
               AND NOT EXISTS (SELECT 1 FROM bgiib_auctions b
-                              WHERE b.source_serial = p.serial)
-        """)).scalar() or 0
-        if bg:
+                              WHERE b.source_serial = p.serial OR b.auction_date = p.subject_date)
+            ORDER BY p.published_date
+        """)).fetchall()]
+        ours, theirs = [d for d in missing if d not in holes], [d for d in missing if d in holes]
+        if ours:
             follow_ups.append({
                 "severity": "defect",
-                "text": f"{bg} Islamic-window release(s) have no stored auction figures, so "
+                "text": f"{len(ours)} BGIIB result(s) have no stored auction figures ({', '.join(ours)}), so "
                         f"those weeks are missing from the BGIIB series."})
+        if theirs:
+            follow_ups.append({
+                "severity": "gap",
+                "text": f"BB lists the BGIIB result of {', '.join(theirs)} but has never served its PDF, so that week is missing "
+                        f"from the BGIIB series. It is recorded as BB's gap and nothing needs doing."})
 
         return {
             "as_of": str(today),

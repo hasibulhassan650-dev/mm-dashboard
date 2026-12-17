@@ -330,6 +330,9 @@ def get_guardian(limit: int = Query(40, ge=1, le=500)):
             "open": open_rows,
             "open_defects": sum(1 for r in open_rows if r["severity"] == "defect"),
             "open_waiting": sum(1 for r in open_rows if r["severity"] == "waiting"),
+            # the lists stop at `limit`; the page's counts must not ("Resolved 40" was the limit, not the number)
+            "resolved_total": next((r[0] for r in _rows("SELECT COUNT(*) FROM data_issues WHERE resolved_at IS NOT NULL")), None),
+            "repairs_total": next((r[0] for r in _rows("SELECT COUNT(*) FROM data_changes")), None),
             "resolved": resolved,
             "repairs": repairs,
         }

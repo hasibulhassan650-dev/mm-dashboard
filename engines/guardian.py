@@ -54,6 +54,30 @@ def _episodes(session, seen: dict, now: datetime.datetime) -> dict:
     return {fp: streaks[s] for fp, s in steps.items() if s and streaks.get(s)}
 
 
+_ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _subject(line: str):
+    """The date an issue is about: the first ISO date in its text ('BB has published nothing newer than 2026-12-13')."""
+    m = _ISO.search(line or "")
+    try:
+        return datetime.date.fromisoformat(m.group(0)) if m else None
+    except ValueError:
+        return None
+
+
+def _episode_start(row, line: str, now: datetime.datetime) -> datetime.datetime:
+    """When THIS occurrence began. The fingerprint drops digits, so a row is reused by every later problem of the same shape
+    and kept the first one's date: 'waiting 68d' for OMO that BB had published four days earlier, and 'waiting 26d' for a
+    dollar sale that happened seven days ago. An issue is never older than the date it is about, and one without a date that
+    had cleared is a new occurrence."""
+    subject = _subject(line)
+    if subject is None:
+        return now if row.resolved_at is not None else row.first_seen
+    start = datetime.datetime.combine(subject, datetime.time())
+    return max(row.first_seen, start) if start <= now and row.first_seen else (row.first_seen or now)
+
+
 def _since_note(ep: dict) -> str:
     """A streak that reaches the retention edge began at an unknown earlier time: say 'at least', never the edge as the start."""
     return f" (failing since at least {str(ep['first_failed_utc'])[:10]})" if ep.get("truncated") else ""
@@ -83,7 +107,12 @@ def record(session, report: dict, now: datetime.datetime | None = None) -> dict:
     for sev, key in (("defect", "issues"), ("waiting", "waiting"), ("notice", "notices")):
         for line in report.get(key) or []:
             table = line.split(":", 1)[0].strip()
-            seen[fingerprint(line)] = (sev, table, line)
+            fp = fingerprint(line)
+            held = seen.get(fp)
+            # two issues of one shape share a row: keep the older one, whatever order the checks list them in
+            if held and held[0] == sev and (_subject(held[2]) or now.date()) <= (_subject(line) or now.date()):
+                continue
+            seen[fp] = (sev, table, line)
 
     # An issue that names the step behind it (validate appends the Doctor's diagnosis) is aged from that step's FAILURE EPISODE,
     # not from its fingerprint: a fingerprint outlives a recovery, so 'waiting 45d' was 45 days of the text recurring, not 45
@@ -103,11 +132,12 @@ def record(session, report: dict, now: datetime.datetime | None = None) -> dict:
                                   occurrences=1))
             opened += 1
             continue
-        if ep:
-            row.first_seen = ep["first_failed_utc"]
+        start = ep["first_failed_utc"] if ep else _episode_start(row, line, now)
+        if not ep and start != row.first_seen:
+            row.occurrences = 0            # counted below: sightings of this occurrence, like its age
+        row.first_seen = start
         if row.resolved_at is not None:
-            # It came back. Keep the original first_seen so the history shows a
-            # recurring problem rather than a brand-new one each time.
+            # It came back. The same dated problem keeps its age, so a flapping fault reads as recurring.
             row.resolved_at = None
             row.resolution = None
             reopened += 1

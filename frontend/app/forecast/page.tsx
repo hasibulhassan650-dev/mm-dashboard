@@ -67,13 +67,20 @@ export default async function ForecastPage({
   // Advice like "position as a lender going in" is not merely useless pointed
   // backwards, it reads as a recommendation about a day that has already gone.
   const isHistory = to < today;
-  const net7 = days.filter(d => d.date >= today).slice(0, 7).reduce((s, d) => s + d.net_crore, 0);
+  // A day past BB's auction calendar has receipts but no known payment, and a day whose OMO is not published has the
+  // roll-off but no new deal. Neither is a liquidity net, so no extreme, alert or pressure label may come from the first,
+  // and the second is described as what it is: known flows before any new BB operation (audit A5-06).
+  const horizon = forecast.auction_horizon ?? null;
+  const usable = days.filter(d => isHistory ? d.omo_complete : horizon != null && d.date <= horizon);
+  const net7days = usable.filter(d => d.date >= today).slice(0, 7);
+  const net7 = net7days.reduce((s, d) => s + d.net_crore, 0);
   const active = days.filter(d =>
     d.net_crore !== 0 || d.omo_return_crore > 0 || d.omo_repay_crore > 0 ||
     d.govt_inflow_crore > 0 || d.auction_out_crore > 0);
-  const biggestDrain = [...days].sort((a, b) => a.net_crore - b.net_crore)[0];
-  const biggestInject = [...days].sort((a, b) => b.net_crore - a.net_crore)[0];
-  const closingCum = days.at(-1)?.cum_net_crore ?? 0;
+  const biggestDrain = [...usable].sort((a, b) => a.net_crore - b.net_crore).find(d => d.net_crore < 0);
+  const biggestInject = [...usable].sort((a, b) => b.net_crore - a.net_crore).find(d => d.net_crore > 0);
+  const closingCum = usable.reduce((s, d) => s + d.net_crore, 0);
+  const usableTo = usable.at(-1)?.date ?? null;
 
   // Bounds for the picker come from the data's own coverage, so they move when
   // BB publishes instead of rotting in a constant.
@@ -97,15 +104,14 @@ export default async function ForecastPage({
   // net is KNOWN flows only (securities + OMO legs on record), so the label says so (audit A5-03/A5-04).
   const NEUTRAL_BAND_CRORE = 1000;
   const pressure = net7 <= -NEUTRAL_BAND_CRORE
-    ? { label: "known flows drain — upward pressure on call rates", color: "var(--warn)" }
+    ? { label: "known flows drain, before any new BB operation", color: "var(--warn)" }
     : net7 >= NEUTRAL_BAND_CRORE
-      ? { label: "known flows add — downward pressure on call rates", color: "var(--info)" }
+      ? { label: "known flows add, before any new BB operation", color: "var(--info)" }
       : { label: "known flows about neutral", color: "var(--fg-mute)" };
 
   // Auction visibility: beyond the last ingested auction event, auction
   // outflows are UNKNOWN — say so, never show them as zero.
   const windowEnd = days.at(-1)?.date ?? null;
-  const horizon = forecast.auction_horizon ?? null;
   const auctionsBlind = windowEnd != null && (horizon == null || horizon < windowEnd);
 
   // ── Desk alerts: threshold-crossing signals with an explicit action, shown
@@ -115,18 +121,20 @@ export default async function ForecastPage({
     // Nothing to position for; describe what happened instead.
     if (biggestDrain) alerts.push({ tone: "warn", text: `Tightest day in this window: ${fmtDate(biggestDrain.date)} (${biggestDrain.weekday}) at ${fmtCrore(biggestDrain.net_crore)} net.` });
     if (biggestInject) alerts.push({ tone: "info", text: `Flushest day: ${fmtDate(biggestInject.date)} (${biggestInject.weekday}) at ${fmtCrore(biggestInject.net_crore)} net.` });
-    alerts.push({ tone: closingCum < 0 ? "warn" : "info", text: `Over the whole window known flows netted ${fmtCrore(closingCum)} — ${closingCum < 0 ? "a net drain" : "a net injection"}.` });
+    if (usable.length) alerts.push({ tone: closingCum < 0 ? "warn" : "info", text: `Over the ${usable.length} days whose operations are published, liquidity netted ${fmtCrore(closingCum)} — ${closingCum < 0 ? "a net drain" : "a net injection"}.` });
   } else if (war != null && cor?.slf != null && war >= cor.slf - 0.5)
     alerts.push({ tone: "warn", text: `Call O/N ${fmtRate(war, 2)}% is within 50 bps of the SLF ceiling (${cor.slf}%) — the system is tight; go in as a lender.` });
   else if (war != null && cor?.sdf != null && war <= cor.sdf + 0.5)
     alerts.push({ tone: "info", text: `Call O/N ${fmtRate(war, 2)}% is near the SDF floor (${cor.sdf}%) — the system is flush; fund cheap as a borrower.` });
   if (!isHistory) {
-    for (const d of days.filter(x => x.date >= today && x.net_crore <= -5000).sort((a, b) => a.net_crore - b.net_crore).slice(0, 2))
-      alerts.push({ tone: "warn", text: `Large drain ${fmtDate(d.date)} (${d.weekday}): ${fmtCrore(d.net_crore)} net — position as a lender going in.` });
+    // What is known: how much leaves or arrives before BB acts. Whether the market ends tight depends on BB's operation that
+    // day, which nobody knows, so the alert states the amount BB would have to deal and gives no lend/borrow call.
+    for (const d of usable.filter(x => x.date >= today && x.net_crore <= -5000).sort((a, b) => a.net_crore - b.net_crore).slice(0, 2))
+      alerts.push({ tone: "warn", text: `${fmtDate(d.date)} (${d.weekday}): known flows take out ${fmtCrore(-d.net_crore)}. BB would have to deal about that much the same day to leave liquidity level; plan your funding before knowing whether it will.` });
     if (biggestInject && biggestInject.net_crore >= 5000 && biggestInject.date >= today)
-      alerts.push({ tone: "info", text: `Flush day ${fmtDate(biggestInject.date)} (${biggestInject.weekday}): +${fmtCrore(biggestInject.net_crore)} — a cheap borrowing window.` });
-    if (closingCum <= -10000)
-      alerts.push({ tone: "warn", text: `Cumulative known liquidity over the window is ${fmtCrore(closingCum)} — a sustained squeeze; keep lending capacity in reserve.` });
+      alerts.push({ tone: "info", text: `${fmtDate(biggestInject.date)} (${biggestInject.weekday}): known flows bring in ${fmtCrore(biggestInject.net_crore)}, before any new BB operation.` });
+    if (closingCum <= -10000 && usableTo)
+      alerts.push({ tone: "warn", text: `From ${fmtDate(from)} to ${fmtDate(usableTo)} known flows take out ${fmtCrore(-closingCum)} in total, most of it BB operations maturing. It is a squeeze only to the extent BB does not roll them over.` });
   }
 
   return (
@@ -144,8 +152,8 @@ export default async function ForecastPage({
           color: "var(--warn)", background: "color-mix(in oklab, var(--warn) 10%, transparent)",
         }}>
           ⚠ AUCTION DATA INCOMPLETE — last known auction settlement is {horizon ? fmtDate(horizon) : "none on record"}.
-          Days after that show NO auction outflow because the calendar isn&apos;t ingested yet, not because none is scheduled.
-          Net figures on those days overstate liquidity. BB auctions T-bills nearly every week.
+          Days after that show NO auction outflow because no calendar is published that far, not because none is planned: BB
+          auctions T-bills nearly every week. Those days are left out of the alerts and the figures below.
         </div>
       )}
 
@@ -169,13 +177,13 @@ export default async function ForecastPage({
           padding: "8px 12px", marginBottom: "var(--gap)", fontSize: 12.5,
           color: "var(--warn)", background: "color-mix(in oklab, var(--warn) 9%, transparent)",
         }}>
-          ⚠ ROLL-OFF ONLY on {rollOnlyDays} of these {days.length} days. Every OMO tranche moves
+          ⚠ ROLL-OFF ONLY on {rollOnlyDays} of these {days.length}{" "}days. Every OMO tranche moves
           liquidity twice — once when BB deals it, once when it matures. BB&apos;s operations are
           published only to {dealtTo ? fmtDate(dealtTo) : "an earlier date"}, so after that the
           ladder has the maturity leg but not the fresh deals. <b>Net on those days is a funding
           roll-off, not a liquidity net</b>, and it typically overstates the swing in both
-          directions. Past days will fill in when BB publishes; future days never will, because
-          those operations react to this ladder.
+          directions. {from <= today && <>Past days fill in when BB publishes. </>}A coming day cannot be filled in advance,
+          because BB decides its operation in response to this ladder.
         </div>
       )}
 
@@ -206,31 +214,31 @@ export default async function ForecastPage({
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">{isHistory ? "Window Closing Cumulative" : "Next 7d Known Net"}</span></div>
-          <div className="kpi-val"><span className="kpi-num" style={{ color: (isHistory ? closingCum : net7) < 0 ? "var(--warn)" : "var(--info)" }}>{fmtNum(isHistory ? closingCum : net7, 0)}</span><span className="kpi-unit">cr</span></div>
+          <div className="kpi-val"><span className="kpi-num" style={{ color: (isHistory ? closingCum : net7) < 0 ? "var(--warn)" : "var(--info)" }}>{!isHistory && !net7days.length ? "—" : fmtNum(isHistory ? closingCum : net7, 0)}</span><span className="kpi-unit">cr</span></div>
           <div className="kpi-sub" style={isHistory ? undefined : { color: pressure.color }}>
-            {isHistory ? `net over ${from} → ${to}` : pressure.label}
+            {isHistory ? `net over ${fmtDate(from)} → ${fmtDate(usableTo ?? to)}` : net7days.length ? pressure.label : "no auction calendar held for these days"}
           </div>
         </div>
         <div className="kpi">
-          <div className="kpi-top"><span className="kpi-label">Tightest Day</span></div>
-          <div className="kpi-val"><span className="kpi-num neg">{biggestDrain ? fmtCrore(biggestDrain.net_crore) : "—"}</span><span className="kpi-unit">cr</span></div>
-          <div className="kpi-sub">{biggestDrain ? `${fmtDate(biggestDrain.date)}${isHistory ? "" : " — lend into it"}` : ""}</div>
+          <div className="kpi-top"><span className="kpi-label">{isHistory ? "Tightest Day" : "Largest Known Drain"}</span></div>
+          <div className="kpi-val"><span className="kpi-num neg">{biggestDrain ? fmtNum(biggestDrain.net_crore, 0) : "—"}</span>{biggestDrain && <span className="kpi-unit">cr</span>}</div>
+          <div className="kpi-sub">{biggestDrain ? `${fmtDate(biggestDrain.date)}${isHistory ? "" : " · before any new BB operation"}` : "none in this window"}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-top"><span className="kpi-label">Flushest Day</span></div>
-          <div className="kpi-val"><span className="kpi-num pos">{biggestInject ? fmtCrore(biggestInject.net_crore) : "—"}</span><span className="kpi-unit">cr</span></div>
-          <div className="kpi-sub">{biggestInject ? `${fmtDate(biggestInject.date)}${isHistory ? "" : " — cheap borrowing"}` : ""}</div>
+          <div className="kpi-top"><span className="kpi-label">{isHistory ? "Flushest Day" : "Largest Known Inflow"}</span></div>
+          <div className="kpi-val"><span className="kpi-num pos">{biggestInject ? fmtNum(biggestInject.net_crore, 0) : "—"}</span>{biggestInject && <span className="kpi-unit">cr</span>}</div>
+          <div className="kpi-sub">{biggestInject ? `${fmtDate(biggestInject.date)}${isHistory ? "" : " · before any new BB operation"}` : "none in this window"}</div>
         </div>
       </div>
 
       <div className="grid12">
         <Panel title={isHistory ? "Known Liquidity Ladder — What Happened" : "Known Liquidity Ladder"} span={12}
-          sub={`${from} → ${to} (BDT crore) · contracted, dated flows only · excludes future BB operations, which react to this`}>
+          sub={`${fmtDate(from)} → ${fmtDate(to)} (BDT crore) · contracted, dated flows only · excludes future BB operations, which react to this`}>
           <LiquidityLadderChart data={days} />
         </Panel>
 
         <Panel title="Day-by-Day Ladder"
-          sub={`only days with flows · full liquidity net to ${dealtTo ?? "—"}, roll-off only after · click a row for the OMO split`}
+          sub={`only days with flows · full liquidity net to ${fmtDate(dealtTo)}, roll-off only after · click a row for the OMO split`}
           span={12} pad={false}
           right={<a href={exportUrl.ladder(from, to)} className="seg-b" style={{ textDecoration: "none" }}>Download Excel</a>}>
           <LadderTable days={active} omoDataFrom={omoFrom}
@@ -247,10 +255,11 @@ export default async function ForecastPage({
             wrong by thousands of crore and occasionally flipped the sign — a day that looked flush was really draining. Where
             BB has not published its operations the page now says <i>roll-off only</i> rather than presenting half the picture
             as a net.</p>
-            <p><b style={{ color: "var(--fg)" }}>Trading it:</b> a deeply negative day means the system needs cash — call rates
-            get bid toward the SLF ceiling, so position as a <b>lender</b> going in. A flush day pushes rates toward the SDF
-            floor — fund yourself there as a <b>borrower</b>. BB usually offsets big imbalances with new OMO the same day;
-            the gap between this ladder and what BB actually does is where the rate moves.</p>
+            <p><b style={{ color: "var(--fg)" }}>Trading it:</b> when a <i>complete</i> net is deeply negative the system is short
+            of cash and call rates are bid toward the SLF ceiling, which favours a <b>lender</b>; a flush day pushes them toward
+            the SDF floor, which favours a <b>borrower</b>. A coming day is never complete: it shows what BB would have to
+            offset, and BB usually offsets most of it the same day. The gap between this ladder and what BB actually does is
+            where the rate moves.</p>
           </div>
         </Panel>
       </div>

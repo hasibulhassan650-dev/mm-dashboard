@@ -242,6 +242,46 @@ class TestLedger:
         assert row.resolved_at is None
         assert abs((row.first_seen - first).total_seconds()) < 2
 
+    def test_an_issue_is_never_older_than_the_date_it_is_about(self):
+        # 17-Dec-2026: 'OMO operations (68d)' when BB had published four days earlier, and 26 days of waiting for a dollar sale
+        # made seven days before. The age is what tells the desk whether BB is late or has stopped, so it must be this wait's.
+        eng, s = _mem()
+        oct10, dec17 = datetime.datetime(2026, 10, 10, 4), datetime.datetime(2026, 12, 17, 3)
+        line = "freshness: omo: BB has published nothing newer than {} (our last successful fetch was within 14h)"
+        record(s, self._report(waiting=[line.format("2026-10-08")]), now=oct10)
+        record(s, self._report(waiting=[line.format("2026-12-13")]), now=dec17)
+        s.commit()
+        row = s.query(DataIssue).one()
+        assert row.first_seen == datetime.datetime(2026, 12, 13) and row.occurrences == 1
+
+    def test_a_date_still_ahead_does_not_move_the_start(self):
+        # 'holiday_calendar reaches only 2026-12-31' is about a day to come: it has been true since it was first seen.
+        eng, s = _mem()
+        nov17 = datetime.datetime(2026, 11, 17, 1)
+        for now in (nov17, datetime.datetime(2026, 12, 17, 3)):
+            record(s, self._report(waiting=["calendar: holiday_calendar reaches only 2026-12-31 (14 days out)"]), now=now)
+        s.commit()
+        row = s.query(DataIssue).one()
+        assert row.first_seen == nov17 and row.occurrences == 2
+
+    def test_an_undated_alarm_that_cleared_starts_again(self):
+        # 'cleared after 37d 11h' for a news watch that had run every day in between.
+        eng, s = _mem()
+        line = "news-watch: the liquidity news watch has not run for 6h"
+        record(s, self._report(issues=[line]), now=datetime.datetime(2026, 11, 9))
+        record(s, self._report(), now=datetime.datetime(2026, 11, 9, 2))
+        record(s, self._report(issues=[line]), now=datetime.datetime(2026, 12, 16))
+        s.commit()
+        assert s.query(DataIssue).one().first_seen == datetime.datetime(2026, 12, 16)
+
+    def test_two_issues_of_one_shape_keep_the_older_in_any_order(self):
+        a, b = "omo: 2026-12-01 hole", "omo: 2026-12-08 hole"
+        for order in ([a, b], [b, a]):
+            eng, s = _mem()
+            record(s, self._report(issues=order), now=datetime.datetime(2026, 12, 17))
+            s.commit()
+            assert s.query(DataIssue).one().message == a
+
     def test_severity_can_flip_on_an_existing_issue(self):
         # BB-late becoming our bug must update the row, not open a second one.
         eng, s = _mem()
