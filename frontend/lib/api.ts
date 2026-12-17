@@ -1020,8 +1020,10 @@ export interface CallMoneyResult {
   daily_summary: CallMoneyDailySummary[];
   latest_breakdown: CallMoneyBreakdownRow[];
   latest_date: string | null;
-  /** true while latest_date is the current Dhaka day: BB's table is still running. */
+  /** true until a read on a LATER Dhaka day has brought BB's running table for latest_date again. */
   latest_is_provisional?: boolean;
+  /** when BB's table was last read (UTC). */
+  latest_read_utc?: string | null;
 }
 
 export interface RefRateRow {

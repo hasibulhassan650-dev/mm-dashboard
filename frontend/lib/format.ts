@@ -129,6 +129,15 @@ export function fmtDateShort(iso: string | null | undefined): string {
   return `${t.d} ${MONTHS[t.m]}`;
 }
 
+/** ISO → "HH:mm" in Dhaka, for a clock time printed beside its date. */
+export function fmtTime(iso: string | null | undefined): string {
+  if (!iso) return DASH;
+  const d = parseTs(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const t = dhaka(d);
+  return `${t.hh}:${t.mm}`;
+}
+
 /** ISO → "DD MMM YY, HH:mm UTC+6" (Dhaka time, labelled). */
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return DASH;

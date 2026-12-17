@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import { callMoneyCombo } from "@/lib/terminal";
-import { fmtDate, fmtPct, fmtNum } from "@/lib/format";
+import { fmtDate, fmtPct, fmtNum, fmtTime } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import { ComboChart } from "@/components/terminal/charts";
 import CallMoneyChart from "@/components/CallMoneyChart";
@@ -50,7 +50,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Overnight WAR</span>{rateDelta != null && <span className={"delta " + (rateDelta <= 0 ? "pos" : "neg")}><svg viewBox="0 0 12 12" width="9" height="9" style={{ transform: rateDelta >= 0 ? "none" : "rotate(180deg)" }}><path d="M6 2 L10 8 L2 8 Z" fill="currentColor" /></svg>{Math.abs(rateDelta).toFixed(2)}</span>}</div>
           <div className="kpi-val"><span className="kpi-num">{rateNow != null ? rateNow.toFixed(2) : "—"}</span><span className="kpi-unit">%</span></div>
-          <div className="kpi-sub">{data.latest_is_provisional ? <span style={{ color: "var(--warn)" }}>intraday · provisional</span> : "weighted avg rate"}{data.latest_date ? ` · ${fmtDate(data.latest_date)}` : ""}</div>
+          <div className="kpi-sub">{data.latest_is_provisional ? <span style={{ color: "var(--warn)" }} title="BB's table runs until the day closes. The figure becomes final when a read on a later day has brought the same table again.">provisional{data.latest_read_utc ? `, read ${fmtTime(data.latest_read_utc)}` : ""}</span> : "weighted avg rate"}{data.latest_date ? ` · ${fmtDate(data.latest_date)}` : ""}</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">O/N High / Low</span></div>

@@ -25,11 +25,13 @@ from sqlalchemy import text
 
 try:
     from . import liquidity_logic as LL, news_logic as NL, omo_logic as OL
+    from .callmoney_logic import day_status
     from .policy_logic import effective_from
 except ImportError:                       # imported as a top-level module (the tests load api/routers on sys.path)
     import liquidity_logic as LL
     import news_logic as NL
     import omo_logic as OL
+    from callmoney_logic import day_status
     from policy_logic import effective_from
 
 # ── the rules, in the open (percentage points for rates, BDT crore for money) ────────────────────────────────────────
@@ -109,7 +111,7 @@ def regime(call: Optional[dict], corridor: Optional[dict], fresh: Optional[dict]
     dated = f" ({_day((call or {}).get('date'))})" if (call or {}).get("date") else ""
     out["why"].append(f"overnight call money{dated} {c:.2f}% is {abs(spread_repo):.2f} points {'above' if spread_repo > 0 else 'below'} the "
                       f"{repo:.2f}% repo rate (corridor {sdf:.2f}% - {slf:.2f}%)"
-                      + (" [provisional: today's table is still running]" if (call or {}).get("provisional") else ""))
+                      + (" [provisional: BB's table for the day has not been read again since it closed]" if (call or {}).get("provisional") else ""))
     if fresh:
         inj, park = _num(fresh.get("injection_crore")), _num(fresh.get("sdf_crore"))
         if inj is not None and park is not None:
@@ -371,7 +373,7 @@ def insights_block(session, today: Optional[datetime.date] = None) -> dict:
     call_then = None
     if series:
         latest = series[0]
-        call_now = {"rate": latest["rate"], "date": latest["date"], "provisional": _d(latest["date"]) >= today}
+        call_now = {"rate": latest["rate"], "date": latest["date"], "provisional": day_status(session, _d(latest["date"]))["provisional"]}
         week = _d(latest["date"]) - datetime.timedelta(days=WEEK_DAYS)
         older = [s for s in series if _d(s["date"]) <= week]
         call_then = {"rate": older[0]["rate"], "date": older[0]["date"]} if older else None
