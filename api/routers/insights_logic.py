@@ -25,10 +25,12 @@ from sqlalchemy import text
 
 try:
     from . import liquidity_logic as LL, news_logic as NL, omo_logic as OL
+    from .policy_logic import effective_from
 except ImportError:                       # imported as a top-level module (the tests load api/routers on sys.path)
     import liquidity_logic as LL
     import news_logic as NL
     import omo_logic as OL
+    from policy_logic import effective_from
 
 # ── the rules, in the open (percentage points for rates, BDT crore for money) ────────────────────────────────────────
 TIGHT_NEAR_SLF = 0.50            # call money within 50bp of the SLF ceiling: banks are borrowing at the top of the corridor
@@ -376,7 +378,10 @@ def insights_block(session, today: Optional[datetime.date] = None) -> dict:
     # the policy corridor in force
     row = session.execute(text("SELECT first_seen_date, repo, slf, sdf FROM policy_rate_snapshots "
                                "ORDER BY first_seen_date DESC, id DESC LIMIT 1")).fetchone()
-    corridor = ({"effective_date": str(_d(row[0])), "repo": row[1], "slf": row[2], "sdf": row[3]} if row else None)
+    corridor = {"repo": row[1], "slf": row[2], "sdf": row[3]} if row else None
+    if corridor:
+        corridor["effective_date"] = effective_from([dict(r) for r in session.execute(text(
+            "SELECT effective_date, repo, slf, sdf FROM policy_rate_history")).mappings()], corridor)
     # BB's operations: stock now, a week earlier, and what was dealt on the last published day
     omo_now = OL.injection_summary(session)
     as_of = _d(omo_now.get("as_of"))

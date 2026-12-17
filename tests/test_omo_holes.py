@@ -66,7 +66,7 @@ def test_every_number_answered_and_none_is_it_is_bbs_omission_with_the_evidence(
     a = s.query(DataAbsence).one()
     assert (a.dataset, a.absent_date, a.kind) == ("omo", HOLE, "bb_omission")
     assert "pr14001 and pr14006" in a.reason and "pr14002_20260401.pdf: another document" in a.reason and "no such file" in a.reason
-    assert _run(s, lambda u: pytest.fail("asked again"))[0] == []
+    assert _run(s, lambda u: pytest.fail("asked again"), now=NOW + datetime.timedelta(days=5))[0] == [], "a settled day is settled"
 
 
 @pytest.mark.parametrize("answer", [lambda u: Resp(403, b"<html>maintenance"), lambda u: Resp(200, b"<html>Please enable JavaScript"),

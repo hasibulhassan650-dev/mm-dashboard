@@ -256,7 +256,8 @@ export interface MacroSeries {
 }
 
 export interface PolicyRateSnapshot {
-  effective_date: string;
+  effective_date: string | null;     // from the MPD circular; null when no circular on record set these rates
+  first_seen?: string | null;        // the day we first read them on BB's homepage
   repo: number | null; slf: number | null; sdf: number | null;
   bank_rate: number | null; note?: string;
   crr?: number | null; slr?: number | null;
@@ -457,7 +458,7 @@ export interface Insights {
     why: string[]; position_in_corridor_pct: number | null; segmented: boolean;
     inputs: {
       call: { rate: number; date: string; provisional: boolean } | null;
-      corridor: { repo: number | null; slf: number | null; sdf: number | null; effective_date: string } | null;
+      corridor: { repo: number | null; slf: number | null; sdf: number | null; effective_date: string | null } | null;
       fresh: { date: string; injection_crore: number; sdf_crore: number } | null;
     };
   };

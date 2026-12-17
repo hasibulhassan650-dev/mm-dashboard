@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from sqlalchemy import text
 from db import get_session
+from .policy_logic import effective_from
 
 router = APIRouter()
 
@@ -44,7 +45,8 @@ def _db_current() -> dict | None:
             return None
         m = row._mapping
         return {
-            "effective_date": str(m["first_seen_date"]),
+            "effective_date": effective_from(_load(), dict(m)),
+            "first_seen": str(m["first_seen_date"]),
             "repo": m["repo"], "slf": m["slf"], "sdf": m["sdf"], "bank_rate": m["bank_rate"],
             "crr": m["crr"], "slr": m["slr"],
             "source": "BB homepage (live)",

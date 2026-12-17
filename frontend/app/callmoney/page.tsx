@@ -72,7 +72,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
       {cur && (
         corridor.verified
           ? <div style={{ fontSize: 11.5, color: "var(--pos)", margin: "0 2px 8px" }}>
-              ✓ Policy corridor — auto-fetched from Bangladesh Bank (bb.org.bd){cur.last_checked ? ` · last checked ${fmtDate(cur.last_checked)}` : ""} · eff. {fmtDate(cur.effective_date)}
+              ✓ Policy corridor — auto-fetched from Bangladesh Bank (bb.org.bd){cur.last_checked ? ` · last checked ${fmtDate(cur.last_checked)}` : ""} · {cur.effective_date ? `in force since ${fmtDate(cur.effective_date)}` : `first seen ${fmtDate(cur.first_seen)}; its circular is not on record`}
             </div>
           : <div style={{ fontSize: 11.5, color: "var(--warn)", margin: "0 2px 8px" }}>
               ⚠ Policy corridor — illustrative / pending verification against BB MPC circulars (assumed eff. {fmtDate(cur.effective_date)}).
@@ -83,7 +83,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">SLF — Ceiling<InfoTip term="SLF" /></span></div><div className="kpi-val"><span className="kpi-num neg">{fmtPct(cur.slf)}</span></div><div className="kpi-sub">standing lending</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Repo — Policy</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--accent)" }}>{fmtPct(cur.repo)}</span></div><div className="kpi-sub">policy anchor</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">SDF — Floor<InfoTip term="SDF" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{fmtPct(cur.sdf)}</span></div><div className="kpi-sub">standing deposit</div></div>
-          <div className="kpi"><div className="kpi-top"><span className="kpi-label">Bank Rate</span></div><div className="kpi-val"><span className="kpi-num">{fmtPct(cur.bank_rate)}</span></div><div className="kpi-sub">eff. {fmtDate(cur.effective_date)}</div></div>
+          <div className="kpi"><div className="kpi-top"><span className="kpi-label">Bank Rate</span></div><div className="kpi-val"><span className="kpi-num">{fmtPct(cur.bank_rate)}</span></div><div className="kpi-sub">BB homepage</div></div>
         </div>
       )}
 
