@@ -1,15 +1,17 @@
 "use client";
 import * as React from "react";
+import { nextPath, signInError } from "@/lib/nextPath";
 
 export default function LoginPage() {
   const [pw, setPw] = React.useState("");
-  const [err, setErr] = React.useState(false);
+  const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setErr(false);
+    setErr("");
+    let status: number | null = null;
     try {
       const r = await fetch("/api/auth/login", {
         method: "POST",
@@ -17,15 +19,16 @@ export default function LoginPage() {
         body: JSON.stringify({ password: pw }),
       });
       if (r.ok) {
-        window.location.href = "/";        // full reload → middleware sees the cookie
+        window.location.href = nextPath(window.location.search);   // full reload → the gate sees the cookie
         return;
       }
+      status = r.status;
     } catch {
-      /* fall through to error */
+      /* never reached the site: status stays null */
     }
-    setErr(true);
+    setErr(signInError(status));
     setBusy(false);
-    setPw("");
+    if (status === 401) setPw("");   // a right password is not wiped because the network failed
   }
 
   return (
@@ -56,7 +59,7 @@ export default function LoginPage() {
             fontFamily: "var(--mono, monospace)", letterSpacing: 2,
           }}
         />
-        {err && <div style={{ fontSize: 12, color: "var(--warn, #e0a458)", textAlign: "center" }}>Incorrect password</div>}
+        {err && <div style={{ fontSize: 12, color: "var(--warn, #e0a458)", textAlign: "center" }} role="alert">{err}</div>}
         <button type="submit" disabled={busy || !pw} style={{
           background: "var(--accent, #4c8dff)", color: "#fff", border: "none", borderRadius: 8,
           padding: "10px 12px", fontSize: 13, fontWeight: 600, cursor: busy || !pw ? "default" : "pointer",

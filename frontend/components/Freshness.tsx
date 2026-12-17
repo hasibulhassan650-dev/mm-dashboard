@@ -15,7 +15,8 @@ export default function Freshness({ updated, label = "Updated" }: { updated: str
     return () => clearInterval(t);
   }, [updated]);
 
-  if (!updated) return null;
+  // The badge used to vanish when the API did not answer, which reads as "nothing to worry about".
+  if (!updated) return <span className="text-xs t-mute">Update time unknown: the data service did not say</span>;
 
   return (
     <span className="inline-flex items-center gap-1.5 text-xs t-mute" title={fmtDateTime(updated)}>

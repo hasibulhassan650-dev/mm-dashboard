@@ -102,6 +102,11 @@ export function fmtDate(iso: string | null | undefined): string {
   return `${t.d} ${MONTHS[t.m]} ${t.y.slice(2)}`;
 }
 
+/** A stored sentence ("BGIIB result (held 2026-11-10)") with its ISO dates written like every other date on the site. */
+export function datesIn(text: string): string {
+  return text.replace(/\b\d{4}-\d{2}-\d{2}\b(?!T)/g, (d) => fmtDate(d));
+}
+
 /** "YYYY-MM" (or any parseable date) → "MMM YY". */
 export function fmtMonth(s: string | null | undefined): string {
   if (!s) return DASH;

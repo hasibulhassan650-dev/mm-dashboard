@@ -23,8 +23,8 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
   if (t.failed.length) {
     return (
       <Unavailable what="cash-flow ladder">
-        The data service did not answer, so today&apos;s inflow, outflow and the upcoming settlements are <b>unknown</b>
-        — not zero. Reload in a moment.
+        The data service did not answer, so today&apos;s inflow, outflow and the upcoming settlements are <b>unknown</b>,{" "}
+        not zero. Reload in a moment.
       </Unavailable>
     );
   }
@@ -89,7 +89,7 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
       </Panel>
 
       {todayRow && (
-        <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+        <div className="kpi-strip cols4">
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Today Banks Receive</span></div><div className="kpi-val"><span className="kpi-num pos">{cr(todayRow.total_inflow_bdt_mill)}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">maturities, coupons, sukuk, buyback · {fmtDate(todayRow.flow_date)}</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Today Banks Pay</span></div><div className="kpi-val"><span className="kpi-num neg">{cr(auctionCash(todayRow))}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">auction settlements</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Net Govt Borrowing</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: todayRow.net_borrowing_bdt_mill > 0 ? "var(--warn)" : "var(--info)" }}>{cr(todayRow.net_borrowing_bdt_mill)}</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">pay − receive · {side(todayRow.net_borrowing_bdt_mill)}</div></div>

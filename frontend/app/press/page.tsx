@@ -57,8 +57,8 @@ export default async function PressPage() {
     return (
       <Panel title="Bangladesh Bank Press Releases" span={12}>
         <p style={{ margin: 0, fontSize: 13, color: "var(--warn)" }}>
-          Nothing stored yet, or <code>/api/press</code> is not deployed. The listing is
-          captured by the daily fetch; no figures are invented in the meantime.
+          No Bangladesh Bank release of the last 90 days is on record, which cannot be right: BB publishes most
+          working days. The Data Guardian page says which read is failing.
         </p>
       </Panel>
     );

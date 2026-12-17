@@ -45,7 +45,7 @@ export default async function SecuritiesPage() {
     <>
       <div style={{ marginBottom: "var(--gap)" }}><Freshness updated={fresh.securities} /></div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">Total Outstanding</span></div><div className="kpi-val"><span className="kpi-cur">৳</span><span className="kpi-num">{(totalOut / 10000).toFixed(0)}k</span><span className="kpi-unit">cr</span></div><div className="kpi-sub">face value, not yet matured{missingOut > 0 ? ` · ${missingOut} with no amount stated` : ""}{matured > 0 ? ` · ${matured} matured excluded` : ""}</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">T-Bonds</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{tbonds.length}</span></div><div className="kpi-sub">active</div></div>
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">T-Bills</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--accent)" }}>{tbills.length}</span></div><div className="kpi-sub">active</div></div>

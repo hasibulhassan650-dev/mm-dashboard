@@ -10,6 +10,8 @@ import ForecastMethod from "@/components/ForecastMethod";
 import spec from "@/lib/forecastMethod.json";
 import { Term } from "@/components/Explain";
 import { fmtDate, fmtPct, bps } from "@/lib/format";
+import Unavailable from "@/components/Unavailable";
+import { tracker } from "@/lib/safe";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -39,12 +41,14 @@ function H({ children }: { children: React.ReactNode }) {
 }
 
 export default async function ResearchPage() {
+  const t = tracker();
   const [fc, track, diags, board] = await Promise.all([
-    api.forecast(),
-    api.forecastPredictions(TRACK_TENOR),
-    api.forecastDiagnostics(),
-    api.forecastScoreboard(),
+    t.soft("forecasts", api.forecast(), null),
+    t.soft("backtest predictions", api.forecastPredictions(TRACK_TENOR), []),
+    t.soft("statistical tests", api.forecastDiagnostics(), []),
+    t.soft("live scoreboard", api.forecastScoreboard(), { min_scored: null, tenors: [], as_of: null }),
   ]);
+  if (!fc) return <Unavailable what={t.failed}>The data service did not answer, so no forecast is shown: this does <b>not</b> mean the weekly job has not run. Reload in a moment.</Unavailable>;
 
   const byTenor = new Map<string, Partial<Record<ForecastModel, BacktestRow>>>();
   fc.metrics.forEach(m => {
@@ -147,6 +151,7 @@ export default async function ResearchPage() {
     // Fragment: the page needs no client state at the top level — each Term
     // manages its own tooltip and concept reader.
     <>
+      <Unavailable what={t.failed} />
       {!empty && staleDays != null && staleDays > 8 && (
         <div style={{
           border: "1px solid var(--warn)", borderRadius: "var(--radius-sm)",
@@ -170,7 +175,7 @@ export default async function ResearchPage() {
         </div>
       )}
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Forecast Run</span></div>
           <div className="kpi-val"><span className="kpi-num">{fc.run_date ? fmtDate(fc.run_date) : DASH}</span></div>

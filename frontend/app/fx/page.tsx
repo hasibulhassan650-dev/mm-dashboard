@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import { safeHref } from "@/lib/safeHref";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, datesIn } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import FxChart from "@/components/FxChart";
 import DateRangeControl from "@/components/DateRangeControl";
@@ -65,7 +65,7 @@ export default async function FxPage({ searchParams }: { searchParams: Promise<{
               <span style={{ color: "var(--warn)" }}>{c.verdict === "WAITING" ? "awaiting BB's page" : c.verdict === "CONFLICT" ? "differs from BB's row" : "still not on BB's page"}</span>
               {c.bb_amount_usd_mn != null && <> (BB row {fmtDate(c.bb_date)}: <span className="mono">${c.bb_amount_usd_mn.toLocaleString("en-US")}m</span>)</>}
               <div style={{ fontSize: 11, color: "var(--fg-mute)" }}>
-                {c.note}
+                {datesIn(c.note)}
                 {c.urls.slice(0, 3).map((u, j) => <a key={j} href={safeHref(u)} target="_blank" rel="noreferrer" style={{ marginLeft: 8 }}>press report {j + 1} ↗</a>)}
               </div>
             </div>
@@ -73,7 +73,7 @@ export default async function FxPage({ searchParams }: { searchParams: Promise<{
         </div>
       )}
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Wtd-Avg Rate</span>{rateDelta != null && <span className={"delta " + (rateDelta <= 0 ? "pos" : "neg")}><svg viewBox="0 0 12 12" width="9" height="9" style={{ transform: rateDelta >= 0 ? "none" : "rotate(180deg)" }}><path d="M6 2 L10 8 L2 8 Z" fill="currentColor" /></svg>{Math.abs(rateDelta).toFixed(4)}</span>}</div>
           <div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{latest?.weighted_avg_rate?.toFixed(2) ?? "—"}</span></div>

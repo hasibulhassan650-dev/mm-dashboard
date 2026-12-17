@@ -332,7 +332,7 @@ def test_on_record_banner_reads_as_sentences_not_raw_records():
             "calendar-list: BB published its 2027 holiday list (https://www.bb.org.bd/x.pdf) on 29-Nov; it is not loaded yet"]
     if not (FRONT / "node_modules" / "typescript").exists():
         pytest.skip("frontend/node_modules/typescript is needed")
-    body = block + f"console.log(JSON.stringify({json.dumps(msgs)}.map(readable)));"
+    body = "const datesIn = (s) => s;" + block + f"console.log(JSON.stringify({json.dumps(msgs)}.map(readable)));"
     js = ("const ts = require('typescript');"
           f"eval(ts.transpileModule({json.dumps(body)}, {{compilerOptions: {{target: ts.ScriptTarget.ES2020}}}}).outputText);")
     r = subprocess.run([node, "-e", js], cwd=FRONT, capture_output=True, text=True, timeout=30)

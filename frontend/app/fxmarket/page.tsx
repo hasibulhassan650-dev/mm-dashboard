@@ -52,7 +52,7 @@ export default async function FxMarketPage({ searchParams }: { searchParams: Pro
         <DateRangeControl min={range.min} max={range.max} from={range.from} to={range.to} />
       </div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top">
             <span className="kpi-label">USD/BDT Spot WAR</span>

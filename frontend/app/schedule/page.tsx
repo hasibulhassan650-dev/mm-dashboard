@@ -10,6 +10,8 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import ScheduleChart from "@/components/ScheduleChart";
 import { fmtDate } from "@/lib/format";
+import Unavailable from "@/components/Unavailable";
+import { tracker } from "@/lib/safe";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -33,7 +35,9 @@ export default async function SchedulePage({
   const asked = Number(sp.years);
   const years = [1, 2, 5, 10, 20].includes(asked) ? asked : 2;
 
-  const [data, fresh] = await Promise.all([api.schedule(years), api.freshness()]);
+  const tr = tracker();
+  const [data, fresh] = await Promise.all([tr.soft("redemption and coupon schedule", api.schedule(years), null), api.freshness()]);
+  if (!data) return <Unavailable what={tr.failed}>The data service did not answer, so nothing is listed: this does <b>not</b> mean that nothing matures. Reload in a moment.</Unavailable>;
 
   // The API deploys separately from this site and has served stale code before,
   // so an empty payload is reported as what it is rather than drawn as a month
@@ -44,10 +48,8 @@ export default async function SchedulePage({
         <DataWarning dataset={["coupons", "maturities", "calendar"]} />
         <Panel title="Redemption & Coupon Schedule" span={12}>
           <p style={{ fontSize: 13, color: "var(--warn)", margin: 0 }}>
-            The schedule endpoint returned nothing. Either the data service could not be reached, or the
-            API is behind this site and <code>/api/flows/by-product</code>{" "}needs the API project redeployed.
-            It is not an empty schedule. No figures are shown rather than zeros, which would read as
-            &ldquo;nothing matures&rdquo;.
+            The data service answered with no month at all, which cannot be right: securities are on issue.
+            No figures are shown rather than zeros, which would read as &ldquo;nothing matures&rdquo;.
           </p>
         </Panel>
       </>
@@ -107,7 +109,7 @@ export default async function SchedulePage({
             fact about the instrument, not missing data.
           </p>
           <p style={{ marginBottom: 0 }}>
-            <b style={{ color: "var(--info)" }}>Auctions are known only to {cut ?? "—"}.</b>{" "}
+            <b style={{ color: "var(--info)" }}>Auctions are known only to {fmtDate(cut)}.</b>{" "}
             Bangladesh Bank&apos;s published auction calendar stops there; beyond it the
             auction column is marked <i>not published</i>{" "}rather than zero, because &ldquo;no
             auction&rdquo; and &ldquo;BB has not said yet&rdquo; are different claims and only
@@ -117,7 +119,7 @@ export default async function SchedulePage({
         </div>
       </Panel>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Principal Redemptions</span></div>
           <div className="kpi-val"><span className="kpi-num pos">{num(t.redemption.total)}</span>

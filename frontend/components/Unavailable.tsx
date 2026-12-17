@@ -17,7 +17,7 @@ export default function Unavailable({ what, children }: { what: string | string[
         ⚠ Unavailable: {list.join(", ")}
       </div>
       <div style={{ color: "var(--fg-dim)", fontSize: 11.5, marginTop: 3, lineHeight: 1.6 }}>
-        {children ?? <>The data service did not answer for this. Anything blank (—) or missing below is <b>unknown, not zero</b>
+        {children ?? <>The data service did not answer for this. Anything blank (—) or missing below is <b>unknown, not zero</b>,{" "}
         and not an all-clear; reload in a moment.</>}
       </div>
     </div>

@@ -3,6 +3,7 @@ import { exportUrl } from "@/lib/api";
 import { Panel } from "@/components/terminal/ui";
 import { fmtCrore, fmtDate } from "@/lib/format";
 import { OMO_INSTRUMENTS } from "@/lib/terminal";
+import Unavailable from "@/components/Unavailable";
 
 /**
  * What rolls off on which day, by product.
@@ -18,13 +19,14 @@ import { OMO_INSTRUMENTS } from "@/lib/terminal";
 const ORDER = new Map(OMO_INSTRUMENTS.map((i, n) => [i.key, n]));
 const LABEL = new Map(OMO_INSTRUMENTS.map((i) => [i.key, i.label]));
 
-export default function OmoMaturityLadderPanel({ data }: { data: Ladder }) {
+/** `data` is null when the call failed. */
+export default function OmoMaturityLadderPanel({ data }: { data: Ladder | null }) {
+  if (!data) return <div style={{ gridColumn: "span 12" }}><Unavailable what="OMO maturity ladder" /></div>;
   if (!data.days.length) {
     return (
       <Panel title="OMO Maturity Ladder" span={12}>
         <p style={{ margin: 0, fontSize: 12.5, color: "var(--fg-mute)" }}>
-          Nothing maturing in this window, or <code>/api/omo/maturity-ladder</code> is not
-          deployed yet. No figures are shown rather than zeros.
+          No OMO tranche on record matures in this window.
         </p>
       </Panel>
     );

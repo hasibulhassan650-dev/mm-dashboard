@@ -74,7 +74,7 @@ export default async function RefRatePage({ searchParams }: { searchParams: Prom
         <div className="panel" style={{ padding: 40, textAlign: "center", color: "var(--fg-mute)" }}>No reference-rate data for this period. Try a wider window.</div>
       )}
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">DOMMR · O/N<InfoTip term="DOMMR" /></span>{dom != null && <span className={"delta " + (dom <= 0 ? "pos" : "neg")}><svg viewBox="0 0 12 12" width="9" height="9" style={{ transform: dom >= 0 ? "none" : "rotate(180deg)" }}><path d="M6 2 L10 8 L2 8 Z" fill="currentColor" /></svg>{Math.abs(dom).toFixed(2)}</span>}</div>
           <div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{at("DOMMR", "Overnight", latestDate)?.toFixed(2) ?? "—"}</span><span className="kpi-unit">%</span></div>

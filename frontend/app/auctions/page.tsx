@@ -39,8 +39,9 @@ export default async function AuctionsPage({
 
   const tr = tracker();
   const [book, next, fresh] = await Promise.all([
-    api.auctionBook({ from, to }), tr.soft("next auction", api.nextAuction(), null), api.freshness(),
+    tr.soft("auction list", api.auctionBook({ from, to }), null), tr.soft("next auction", api.nextAuction(), null), api.freshness(),
   ]);
+  if (!book) return <Unavailable what={tr.failed}>The data service did not answer, so no auction is listed: this is <b>not</b> an empty auction book. Reload in a moment.</Unavailable>;
 
   if (!book.count && !book.calendar_published_to) {
     return (
@@ -48,9 +49,8 @@ export default async function AuctionsPage({
         <DataWarning dataset={["auctions", "calendar"]} />
         <Panel title="Treasury Auctions" span={12}>
           <p style={{ margin: 0, fontSize: 13, color: "var(--warn)" }}>
-            The auction endpoint returned nothing. Either the data service could not be reached, or the API
-            is behind this site and <code>/api/securities/auctions</code> needs the API project redeployed.
-            It is not an empty auction book. No figures are shown rather than zeros.
+            No auction is on record from {fmtDate(from)} to {fmtDate(to)}, and BB&apos;s auction calendar is not in
+            our data. Pick a longer window.
           </p>
         </Panel>
       </>
@@ -77,7 +77,7 @@ export default async function AuctionsPage({
         The data service did not answer, so whether an auction is due is <b>unknown</b>{" "}— not &quot;none due&quot;.
       </Unavailable>}
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Auctions in Window</span></div>
           <div className="kpi-val"><span className="kpi-num">{t.auctions}</span></div>

@@ -206,7 +206,7 @@ export default async function ForecastPage({
         </div>
       )}
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Call O/N WAR</span></div>
           <div className="kpi-val"><span className="kpi-num">{war != null ? fmtRate(war, 2) : "—"}</span><span className="kpi-unit">%</span></div>

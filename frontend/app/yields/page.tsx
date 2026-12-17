@@ -86,7 +86,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
         <DateRangeControl min={win.min} max={win.max} from={win.from} to={win.to} />
       </div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         {kpi("T-Bill short end", bill.short, "var(--accent)")}
         {kpi("T-Bill long end", bill.long, "var(--accent)")}
         {kpi("T-Bond short end", bond.short, "var(--info)")}

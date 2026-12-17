@@ -46,7 +46,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
         <DateRangeControl min={range.min} max={range.max} from={range.from} to={range.to} />
       </div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Overnight WAR</span>{rateDelta != null && <span className={"delta " + (rateDelta <= 0 ? "pos" : "neg")}><svg viewBox="0 0 12 12" width="9" height="9" style={{ transform: rateDelta >= 0 ? "none" : "rotate(180deg)" }}><path d="M6 2 L10 8 L2 8 Z" fill="currentColor" /></svg>{Math.abs(rateDelta).toFixed(2)}</span>}</div>
           <div className="kpi-val"><span className="kpi-num">{rateNow != null ? rateNow.toFixed(2) : "—"}</span><span className="kpi-unit">%</span></div>
@@ -79,7 +79,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
             </div>
       )}
       {cur && (
-        <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+        <div className="kpi-strip cols4">
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">SLF — Ceiling<InfoTip term="SLF" /></span></div><div className="kpi-val"><span className="kpi-num neg">{fmtPct(cur.slf)}</span></div><div className="kpi-sub">standing lending</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">Repo — Policy</span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--accent)" }}>{fmtPct(cur.repo)}</span></div><div className="kpi-sub">policy anchor</div></div>
           <div className="kpi"><div className="kpi-top"><span className="kpi-label">SDF — Floor<InfoTip term="SDF" /></span></div><div className="kpi-val"><span className="kpi-num" style={{ color: "var(--info)" }}>{fmtPct(cur.sdf)}</span></div><div className="kpi-sub">standing deposit</div></div>

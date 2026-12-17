@@ -30,9 +30,18 @@ export async function proxy(req: NextRequest) {
     return res;
   }
 
+  // An API call cannot sign in. Redirected, a desk form's POST landed on the login page, got its 200 and told the desk the
+  // figure was "recorded" when nothing was stored (audit A4-08).
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ ok: false, stage: "not_signed_in", error: "Your session has expired. Sign in again; nothing was stored." }, { status: 401 });
+  }
+
   const url = req.nextUrl.clone();
+  const asked = new URLSearchParams(req.nextUrl.search);
+  asked.delete("_rsc");                                  // Next's own parameter, not part of the address
+  const back = pathname + (asked.size ? `?${asked}` : "");
   url.pathname = "/login";
-  url.search = "";
+  url.search = back === "/" ? "" : `?next=${encodeURIComponent(back)}`;
   return NextResponse.redirect(url);
 }
 

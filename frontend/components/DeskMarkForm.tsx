@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
-import { todayDhaka } from "@/lib/format";
+import { fmtDate, todayDhaka } from "@/lib/format";
+import { deskPost } from "@/lib/deskPost";
 import { tenorLabel } from "@/lib/tenor";
 
 /**
@@ -28,36 +29,14 @@ export default function DeskMarkForm({ tenors, configured }:
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    try {
-      const res = await fetch("/api/desk/mark", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          auction_date: date,
-          tenor_label: tenor,
-          cutoff_yield_pct: Number(cutoff),
-          accepted_crore: amount === "" ? null : Number(amount),
-          entered_by: by || null,
-          note: note || null,
-        }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setMsg({ ok: true, text: `${j.action ?? "recorded"}: ${tenor} at ${cutoff}% on ${date}. Reload to see it listed.` });
-        setCutoff(""); setAmount(""); setNote("");
-      } else {
-        // The API's own message names the field that is wrong; show it rather
-        // than a generic failure.
-        const detail = typeof j.detail === "string" ? j.detail
-          : Array.isArray(j.detail) ? j.detail.map((d: { msg?: string }) => d.msg).join("; ")
-          : j.error ?? `HTTP ${res.status}`;
-        setMsg({ ok: false, text: detail });
-      }
-    } catch (err) {
-      setMsg({ ok: false, text: (err as Error).message });
-    } finally {
-      setBusy(false);
-    }
+    const r = await deskPost("/api/desk/mark", {
+      auction_date: date, tenor_label: tenor, cutoff_yield_pct: Number(cutoff),
+      accepted_crore: amount === "" ? null : Number(amount), entered_by: by || null, note: note || null,
+    });
+    setBusy(false);
+    if (!r.ok) { setMsg(r); return; }
+    setMsg({ ok: true, text: `${r.action}: ${tenorLabel(tenor)} at ${cutoff}% on ${fmtDate(date)}. Reload to see it listed.` });
+    setCutoff(""); setAmount(""); setNote("");
   }
 
   const field: React.CSSProperties = {

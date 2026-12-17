@@ -27,7 +27,7 @@ export default async function OmoPage({ searchParams }: { searchParams: Promise<
     api.status(),
     // The forward roll-off: 180 days covers BB's longest live tranche (AR runs
     // to 180D), so no funding cliff falls off the end of the window.
-    api.omoMaturityLadder({ days: 180 }),
+    t.soft("OMO maturity ladder", api.omoMaturityLadder({ days: 180 }), null),
     t.soft("OMO injection", api.omoInjection(30), null),
   ]);
   // OMO-cadence integrity alerts (missing operation / no CB Repo on a working

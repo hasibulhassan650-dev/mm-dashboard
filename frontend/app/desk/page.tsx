@@ -34,7 +34,7 @@ export default async function DeskPage() {
 
   return (
     <>
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Marks</span></div>
           <div className="kpi-val"><span className="kpi-num">{marks.length}</span></div>

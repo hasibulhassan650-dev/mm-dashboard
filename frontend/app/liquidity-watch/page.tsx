@@ -1,3 +1,4 @@
+import Unavailable from "@/components/Unavailable";
 import Link from "next/link";
 import { safeHref } from "@/lib/safeHref";
 import { fmtDate, fmtDateTime, fmtMonth } from "@/lib/format";
@@ -44,12 +45,9 @@ export default async function LiquidityWatchPage({
 
   if (!feed) {
     return (
-      <Panel title="Liquidity Watch" span={12}>
-        <p style={{ margin: 0, fontSize: 13, color: "var(--warn)" }}>
-          The news feed is unavailable, or <code>/api/news</code> is not deployed yet. Nothing is assumed
-          in its place.
-        </p>
-      </Panel>
+      <Unavailable what="liquidity news">
+        The data service did not answer, so the news and its liquidity events are <b>unknown</b>, not empty. Reload in a moment.
+      </Unavailable>
     );
   }
 
@@ -88,9 +86,7 @@ export default async function LiquidityWatchPage({
       )}
 
       {insights ? <LiquidityInsights data={insights} /> : (
-        <div style={{ fontSize: 12.5, color: "var(--warn)", marginBottom: "var(--gap)" }}>
-          The liquidity insights are unavailable (<code>/api/insights</code> is not deployed or not answering). Nothing is assumed in their place.
-        </div>
+        <Unavailable what="liquidity insights" />
       )}
 
       <div style={{ fontSize: 11.5, color: "var(--fg-mute)", margin: "2px 0 6px", textTransform: "uppercase", letterSpacing: "0.06em" }}>

@@ -8,6 +8,8 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import Link from "next/link";
 import { todayDhaka, fmtDate } from "@/lib/format";
+import Unavailable from "@/components/Unavailable";
+import { tracker } from "@/lib/safe";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -29,9 +31,11 @@ export default async function AuctionDataPage({
   const to = sp.to ?? today;
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
 
+  const t = tracker();
   const [sheet, fresh] = await Promise.all([
-    api.auctionSheet({ from, to, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }), api.freshness(),
+    t.soft("auction data", api.auctionSheet({ from, to, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }), null), api.freshness(),
   ]);
+  if (!sheet) return <Unavailable what={t.failed}>The data service did not answer, so no auction is listed: this is <b>not</b> an empty record. Reload in a moment.</Unavailable>;
   const pages = Math.max(1, Math.ceil(sheet.count / PAGE_SIZE));
   // Page links carry only the dates the reader chose: writing the DEFAULT window (to = today) into every link pinned
   // a bookmarked page to that day (audit A1-13).
@@ -49,8 +53,7 @@ export default async function AuctionDataPage({
         <DataWarning dataset={["yields", "auctions"]} />
         <Panel title="Auction Data" span={12}>
           <p style={{ margin: 0, fontSize: 13, color: "var(--warn)" }}>
-            Nothing in this window, or <code>/api/securities/auction-sheet</code> is not deployed
-            yet. No figures are shown rather than zeros.
+            No auction is on record from {fmtDate(from)} to {fmtDate(to)}. Pick a longer window.
           </p>
         </Panel>
       </>
@@ -69,7 +72,7 @@ export default async function AuctionDataPage({
         <DateRangeControl min="2007-01-01" max={shift(today, 30)} from={from} to={to} rolling={false} />
       </div>
 
-      <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+      <div className="kpi-strip cols4">
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Auctions</span></div>
           <div className="kpi-val"><span className="kpi-num">{sheet.count.toLocaleString("en-US")}</span></div>

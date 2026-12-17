@@ -89,67 +89,37 @@ export const api = {
   nextAuction:     () => get<NextAuctionResult>("/api/securities/next-auction"),
   drilldown:       (date: string, cumFrom?: string) =>
     get<DrilldownResult>(`/api/flows/drilldown`, cumFrom ? { date, cum_from: cumFrom } : { date }, true),   // carries the desk's provisional buybacks
-  // Forward schedule split by product. New endpoints — degrade to an empty
-  // payload until the API project redeploys, same as flowsForecast below.
-  // `schedule` must NOT be made to look empty-but-fine on failure in the UI:
-  // the page checks months.length and says the API is behind.
-  schedule:        async (years = 2): Promise<ScheduleByProduct> => {
-    try { return await get<ScheduleByProduct>("/api/flows/by-product", { years }); }
-    catch { return EMPTY_SCHEDULE; }
-  },
-  scheduleDetail:  async (years = 2): Promise<ScheduleDetail> => {
-    try { return await get<ScheduleDetail>("/api/flows/by-product/detail", { years }); }
-    catch { return { from: "", to: "", years, unit: "crore", count: 0, rows: [] }; }
-  },
+  // Forward schedule split by product. Throws, like every getter that feeds a page: the page names the source that failed.
+  schedule:        (years = 2) => get<ScheduleByProduct>("/api/flows/by-product", { years }),
   flowsForecast:   (days = 28) => get<LiquidityForecast>("/api/flows/forecast", { days }),
   /** Every auction in the desk's T-Bill / T-Bond spreadsheet layout. */
-  auctionSheet:    async (p: { from?: string; to?: string; limit?: number; offset?: number } = {}): Promise<AuctionSheet> => {
+  auctionSheet:    (p: { from?: string; to?: string; limit?: number; offset?: number } = {}): Promise<AuctionSheet> => {
     const q: Record<string, string | number> = {};
     if (p.from) q.date_from = p.from;
     if (p.to) q.date_to = p.to;
     if (p.limit) { q.limit = p.limit; q.offset = p.offset ?? 0; }
-    try { return await get<AuctionSheet>("/api/securities/auction-sheet", q); }
-    catch {
-      return { from: "", to: "", unit: "BDT crore", as_of: "", count: 0, with_isin: 0,
-               with_sale_value: 0, reissue_count: 0, isins_auctioned_more_than_once: [],
-               rows: [] };
-    }
+    return get<AuctionSheet>("/api/securities/auction-sheet", q);
   },
   /** Every treasury auction in the window, with results where BB published
    *  them, plus per-product and monthly roll-ups. Defaults forward to the end
    *  of BB's calendar so PLANNED auctions are included. */
-  auctionBook:     async (p: { months?: number; from?: string; to?: string } = {}):
+  auctionBook:     (p: { months?: number; from?: string; to?: string } = {}):
     Promise<AuctionBook> => {
     const q: Record<string, string | number> = p.from || p.to
       ? { date_from: p.from ?? "", date_to: p.to ?? "" }
       : { months: p.months ?? 6 };
-    try { return await get<AuctionBook>("/api/securities/auctions", q); }
-    catch {
-      return { as_of: "", from: "", to: "", unit: "BDT crore",
-               products: ["T_BOND", "T_BILL", "FRTB", "OTHER"],
-               calendar_published_to: null, count: 0, auctions: [], by_product: {},
-               months: [],
-               totals: { auctions: 0, notified_crore: 0, accepted_crore: 0,
-                         planned: 0, confirmed: 0 } };
-    }
+    return get<AuctionBook>("/api/securities/auctions", q);
   },
   /** The ladder over an explicit window, which MAY be in the past. */
   flowsLadder:     (from: string, to: string) => get<LiquidityForecast>("/api/flows/forecast", { date_from: from, date_to: to }),
-  omoMaturityLadder: async (p: { days?: number; from?: string; to?: string } = {}):
+  omoMaturityLadder: (p: { days?: number; from?: string; to?: string } = {}):
     Promise<OmoMaturityLadder> => {
     const q: Record<string, string | number> = p.from || p.to
       ? { date_from: p.from ?? "", date_to: p.to ?? "" }
       : { days: p.days ?? 90 };
-    try { return await get<OmoMaturityLadder>("/api/omo/maturity-ladder", q); }
-    catch {
-      return { as_of: "", from: "", to: "", unit: "BDT crore", days: [], instruments: [],
-               instrument_totals: {}, new_instrument_totals: {},
-               total_inflow_crore: 0, total_outflow_crore: 0,
-               total_new_inflow_crore: 0, total_new_outflow_crore: 0,
-               total_roll_net_crore: 0, total_net_crore: 0 };
-    }
+    return get<OmoMaturityLadder>("/api/omo/maturity-ladder", q);
   },
-  // Non-critical: must never break a page. Returns all-nulls if the endpoint is unavailable.
+  // Must never break a page: all-nulls when the endpoint is unavailable, which <Freshness> prints as "update time unknown".
   freshness:       async (): Promise<Freshness> => {
     try { return await get<Freshness>("/api/meta/freshness"); }
     catch { return EMPTY_FRESHNESS; }
@@ -162,25 +132,12 @@ export const api = {
   // New endpoint — degrade to empty corridor until the backend is deployed.
   policy:          () => get<PolicyCorridor>("/api/policy"),
   macro:           () => get<MacroSeries>("/api/macro/reserves"),
-  // Pre-computed in GitHub Actions, never in the API. Degrades to an empty run
-  // until the weekly workflow has populated the tables.
-  forecast:        async (): Promise<ForecastPayload> => {
-    try { return await get<ForecastPayload>("/api/forecast"); }
-    catch { return { run_date: null, forecasts: [], metrics: [], track_record: [] }; }
-  },
-  forecastPredictions: async (tenor: string): Promise<BacktestPredictionRow[]> => {
-    try { return await get<BacktestPredictionRow[]>(`/api/forecast/predictions?tenor=${encodeURIComponent(tenor)}`); }
-    catch { return []; }
-  },
-  // Live trust scoreboard (published forecasts vs actual prints). Empty until the API is deployed with the route.
-  forecastScoreboard: async (): Promise<Scoreboard> => {
-    try { return await get<Scoreboard>("/api/forecast/scoreboard"); }
-    catch { return { min_scored: null, tenors: [], as_of: null }; }
-  },
-  forecastDiagnostics: async (): Promise<DiagnosticRow[]> => {
-    try { return await get<DiagnosticRow[]>("/api/forecast/diagnostics"); }
-    catch { return []; }
-  },
+  // Pre-computed in GitHub Actions, never in the API.
+  forecast:        () => get<ForecastPayload>("/api/forecast"),
+  forecastPredictions: (tenor: string) => get<BacktestPredictionRow[]>("/api/forecast/predictions", { tenor }),
+  // Live trust scoreboard (published forecasts vs actual prints).
+  forecastScoreboard: () => get<Scoreboard>("/api/forecast/scoreboard"),
+  forecastDiagnostics: () => get<DiagnosticRow[]>("/api/forecast/diagnostics"),
   exports:         () => get<ExportCatalog>("/api/exports"),
   islamic:         (weeks = 26) => get<IslamicWindow>(`/api/islamic?weeks=${weeks}`),
   deskMarks:       (days = 60) => get<DeskMarks>(`/api/desk/marks?days=${days}`, undefined, true),
@@ -820,28 +777,6 @@ export interface ScheduleDetailRow {
   offered_crore: number | null;
   amount_crore: number; amount_mill: number;
 }
-
-export interface ScheduleDetail {
-  from: string; to: string; years: number; unit: string;
-  count: number; rows: ScheduleDetailRow[];
-}
-
-const EMPTY_SPLIT: ProductSplit = { T_BOND: 0, T_BILL: 0, FRTB: 0, OTHER: 0, total: 0 };
-const EMPTY_LEDGER: ProductLedger = { redemption: 0, coupon: 0, inflow: 0, outflow: null, net: null };
-const EMPTY_BY_PRODUCT: Record<Product, ProductLedger> = {
-  T_BOND: EMPTY_LEDGER, T_BILL: EMPTY_LEDGER, FRTB: EMPTY_LEDGER, OTHER: EMPTY_LEDGER,
-};
-const EMPTY_SUMMARY: ScheduleSummary = {
-  redemption: EMPTY_SPLIT, coupon: EMPTY_SPLIT, auction: EMPTY_SPLIT,
-  inflow_total: 0, net_borrowing: 0, months: 0, auction_months_published: 0,
-  net_borrowing_comparable: false, by_product: EMPTY_BY_PRODUCT,
-};
-const EMPTY_SCHEDULE: ScheduleByProduct = {
-  from: "", to: "", years: 0, unit: "crore",
-  products: ["T_BOND", "T_BILL", "FRTB", "OTHER"], coupon_products: ["T_BOND", "FRTB"],
-  auction_calendar_to: null, last_month_with_flows: null,
-  months: [], fy_subtotals: [], totals: EMPTY_SUMMARY,
-};
 
 /** Interbank FX turnover. Rates are SPOT-only — BB publishes none for
  *  forward or swap, so those arrive null rather than copied from spot. */

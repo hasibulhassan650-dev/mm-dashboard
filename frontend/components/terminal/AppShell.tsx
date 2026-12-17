@@ -46,6 +46,12 @@ function Sidebar({ active, collapsed, onToggle, onNav }: { active: string; colla
   );
 }
 
+/** Back to the sign-in form whatever the answer: an unreachable site has no session to keep open on this screen. */
+async function signOut() {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+  window.location.href = "/login";
+}
+
 // ---------------- Topbar ----------------
 function Topbar({ title, onMenu }: { title: string; onMenu: () => void }) {
   const { theme, toggleTheme } = useTheme();
@@ -67,6 +73,9 @@ function Topbar({ title, onMenu }: { title: string; onMenu: () => void }) {
         <ExportAll />
         <button className="icon-btn" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme">
           <Icon name={theme === "dark" ? "sun" : "moon"} size={17} />
+        </button>
+        <button className="icon-btn" onClick={signOut} title="Sign out" aria-label="Sign out">
+          <Icon name="exit" size={17} />
         </button>
       </div>
     </div>

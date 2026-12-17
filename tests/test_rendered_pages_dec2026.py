@@ -128,6 +128,28 @@ def test_a_space_beside_an_entity_is_written_so_the_compiler_keeps_it():
     assert not bad, f'write {{" "}} between the element and the text: {bad}'
 
 
+def test_a_line_break_beside_an_inline_tag_is_not_the_only_space():
+    """JSX drops a line break and its indentation, so '<b>unknown, not zero</b>' + newline + 'and not' printed
+    'zeroand not' in the one notice every page shows when the API is down."""
+    glued = re.compile(r"</(?:b|strong|i|em|code|a|Link|Term)>[ \t]*\r?\n\s*(?=[A-Za-z0-9—–(])")
+    bad = []
+    for d in ("app", "components"):
+        for p in (FRONT / d).rglob("*.tsx"):
+            s = p.read_text(encoding="utf-8")
+            bad += [f"{p.relative_to(FRONT)}:{s[:m.start()].count(chr(10)) + 1}" for m in glued.finditer(s)]
+    assert not bad, f'write {{" "}} before the line break: {bad}'
+
+
+def test_a_kpi_row_folds_on_a_phone_instead_of_cutting_its_figures():
+    """18 rows on 17 pages fixed four columns in an inline style, which beats the media query: at 390 px the Schedule page
+    showed '390,' for 390,644 cr and Call Money '11.0' for 11.00%."""
+    for p in [*(FRONT / "app").rglob("*.tsx"), *(FRONT / "components").rglob("*.tsx")]:
+        assert not re.search(r'className="kpi-strip[^"]*"[^>]*gridTemplateColumns: *"repeat\(\d', p.read_text(encoding="utf-8")), p.name
+    css = _src("app/globals.css")
+    phone = css[css.index("@media (max-width: 520px)"):]
+    assert ".kpi-strip.cols4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }" in phone[:900]
+
+
 # ---- Forecast: "Net on those days is a funding roll-off, not a liquidity net", then "position as a lender going in" ----
 
 def test_the_forecast_gives_no_call_to_lend_or_borrow_from_a_roll_off():

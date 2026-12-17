@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
-import { todayDhaka } from "@/lib/format";
+import { fmtDate, todayDhaka } from "@/lib/format";
+import { deskPost } from "@/lib/deskPost";
 
 /**
  * A buyback BB has announced but not yet resulted, as the desk knows it.
@@ -27,32 +28,15 @@ export default function DeskBuybackForm({ configured }: { configured: boolean })
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    try {
-      const res = await fetch("/api/desk/buyback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          isin: isin.trim(), settlement_date: date, accepted_face_crore: Number(face),
-          cash_paid_crore: cash === "" ? null : Number(cash),
-          price_per_100: price === "" ? null : Number(price),
-          entered_by: by || null, note: note || null,
-        }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setMsg({ ok: true, text: `${j.action ?? "recorded"}: ${isin.toUpperCase()} settling ${date}, ${face} cr face. Reload to see it listed.` });
-        setFace(""); setCash(""); setPrice(""); setNote("");
-      } else {
-        const detail = typeof j.detail === "string" ? j.detail
-          : Array.isArray(j.detail) ? j.detail.map((d: { msg?: string }) => d.msg).join("; ")
-          : j.error ?? `HTTP ${res.status}`;
-        setMsg({ ok: false, text: detail });
-      }
-    } catch (err) {
-      setMsg({ ok: false, text: (err as Error).message });
-    } finally {
-      setBusy(false);
-    }
+    const r = await deskPost("/api/desk/buyback", {
+      isin: isin.trim(), settlement_date: date, accepted_face_crore: Number(face),
+      cash_paid_crore: cash === "" ? null : Number(cash), price_per_100: price === "" ? null : Number(price),
+      entered_by: by || null, note: note || null,
+    });
+    setBusy(false);
+    if (!r.ok) { setMsg(r); return; }
+    setMsg({ ok: true, text: `${r.action}: ${isin.toUpperCase()} settling ${fmtDate(date)}, ${face} cr face. Reload to see it listed.` });
+    setFace(""); setCash(""); setPrice(""); setNote("");
   }
 
   const field: React.CSSProperties = {

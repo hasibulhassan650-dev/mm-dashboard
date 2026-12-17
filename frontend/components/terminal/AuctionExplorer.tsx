@@ -7,6 +7,7 @@ import { byTenor, tenorLabel, typeLabel } from "@/lib/tenor";
 import { Panel } from "@/components/terminal/ui";
 import YieldTrendChart from "@/components/YieldTrendChart";
 import DownloadButton from "@/components/DownloadButton";
+import Unavailable from "@/components/Unavailable";
 
 function isoAddYears(base: string, years: number): string {
   const d = new Date(base);
@@ -25,12 +26,13 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
   // (instant) instead of a network round-trip per keystroke.
   const [allRows, setAllRows] = React.useState<YieldRow[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [failed, setFailed] = React.useState(false);
 
   React.useEffect(() => {
     let alive = true;
     (async () => {
-      try { const data = await api.yieldsRange(min, max); if (alive) setAllRows(data); }
-      catch { if (alive) setAllRows([]); }
+      try { const data = await api.yieldsRange(min, max); if (alive) { setAllRows(data); setFailed(false); } }
+      catch { if (alive) { setAllRows([]); setFailed(true); } }
       if (alive) setLoading(false);
     })();
     return () => { alive = false; };
@@ -91,6 +93,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
         </div>
       </div>
 
+      {failed && <Unavailable what="auction history">The data service did not answer, so the chart and the table below are empty. This is <b>not</b> an empty history; reload in a moment.</Unavailable>}
       <div style={{ opacity: loading ? 0.5 : 1, transition: "opacity .15s" }}>
         <YieldTrendChart data={rows} />
       </div>
@@ -99,7 +102,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
         <table className="dt">
           <thead><tr><th>Auction Date</th><th>Issue Date</th><th>Type</th><th>Tenor</th><th className="r">Yield</th><th className="r" title="Bids received at the auction. The amount BB notified (offered) is on the Auctions page.">Bids (cr)</th><th className="r">Accepted (cr)</th><th className="r">B/C</th></tr></thead>
           <tbody>
-            {rows.length === 0 && !loading && (
+            {rows.length === 0 && !loading && !failed && (
               <tr><td colSpan={8} style={{ textAlign: "center", color: "var(--fg-mute)", height: 80 }}>No auctions in this window.</td></tr>
             )}
             {rows.map((r, i) => {

@@ -103,7 +103,7 @@ export default async function IslamicPage() {
                            : a.epr_minus_tbill_bps < 0 ? "var(--pos)" : "var(--warn)",
                     }}
                         title={a.comparable_tbill_date
-                          ? `${a.comparable_tbill_tenor} cut-off ${a.comparable_tbill_cutoff_pct}% at the auction of ${a.comparable_tbill_date}`
+                          ? `${a.comparable_tbill_tenor} cut-off ${a.comparable_tbill_cutoff_pct}% at the auction of ${fmtDate(a.comparable_tbill_date)}`
                           : "no comparable T-Bill cut-off on or before this date"}>
                       {a.epr_minus_tbill_bps == null ? "—"
                         : `${a.epr_minus_tbill_bps > 0 ? "+" : ""}${a.epr_minus_tbill_bps.toFixed(0)}bp`}

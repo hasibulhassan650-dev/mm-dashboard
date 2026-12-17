@@ -708,7 +708,7 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                         "AND calendar_date >= :a AND calendar_date <= :b",
                         a=datetime.date(y, 1, 1), b=datetime.date(y, 12, 31))[0][0]
                 if not n_y:
-                    add("calendar-list", f"BB published its {y} holiday list ({url}) but holiday_calendar holds no gazetted "
+                    add("calendar-list", f"BB published its {y} holiday list ({url}) but our calendar holds no gazetted "
                                          f"{y} holidays - BB's holiday page (fetchers/holidays.py) has not delivered "
                                          f"them; maturities and settlements in {y} roll as if nothing closes",
                         "defect" if today.year >= y else "notice")

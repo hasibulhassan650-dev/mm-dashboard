@@ -21,6 +21,7 @@ const PATHS: Record<string, React.ReactNode> = {
   chevron: <path d="m9 6 6 6-6 6" />,
   menu: (<><path d="M3 6h18M3 12h18M3 18h18" /></>),
   sliders: (<><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>),
+  exit: (<><path d="M10 4H5v16h5" /><path d="M14 8l4 4-4 4" /><path d="M18 12H9" /></>),
   download: (<><path d="M12 3v12" /><path d="m7 11 5 5 5-5" /><path d="M5 21h14" /></>),
 };
 
