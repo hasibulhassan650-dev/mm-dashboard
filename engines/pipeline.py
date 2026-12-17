@@ -117,18 +117,36 @@ def _upsert_security(session, row: dict):
         ))
 
 
-def _upsert_maturity(session, event: dict):
-    """Replace maturity event for an ISIN (one per ISIN, always fresh)."""
-    from sqlalchemy import delete
-    session.execute(delete(MaturityEvent).where(MaturityEvent.isin == event["isin"]))
-    session.add(MaturityEvent(**{
-        k: v for k, v in event.items()
-        if k in MaturityEvent.__table__.columns.keys()
-    }))
+def _one_writer(session, what: str) -> None:
+    """Wait until no other run is rewriting `what`, and hold it until this transaction ends (Postgres only).
+
+    Why: the PC's run and GitHub's overlap routinely, and both rewrite the same derived rows from the same source. Without
+    this the second one collides with rows the first has not committed yet, and a whole step is lost. Transaction-scoped,
+    so it is safe through the transaction pooler (a SESSION lock there would leak to other clients). Keep what follows
+    short: the waiting run gives up after the database's 2-minute statement timeout."""
+    from sqlalchemy import text as _t
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(_t("SELECT pg_advisory_xact_lock(hashtext(:w))"), {"w": f"mm_dashboard:{what}"})
 
 
-def _upsert_coupon(session, event: dict):
-    """Insert coupon event, or update it.
+def _upsert_maturity(session, event: dict, held: dict):
+    """Bring the ISIN's one maturity event up to date IN PLACE. `held` is {isin: MaturityEvent}, loaded once by the caller.
+
+    It used to delete and re-insert every row on every run: ~430 new ids a run for rows that had not changed, each deleted
+    row locked until the whole regeneration committed, which made an overlapping run time out (15-Dec)."""
+    fields = {k: v for k, v in event.items() if k in MaturityEvent.__table__.columns.keys()}
+    row = held.get(event["isin"])
+    if row is None:
+        held[event["isin"]] = row = MaturityEvent(**fields)
+        session.add(row)
+        return
+    for k, v in fields.items():
+        setattr(row, k, v)
+
+
+def _upsert_coupon(session, event: dict, held: dict):
+    """Insert coupon event, or update it. `held` is {(isin, scheduled_date): CouponEvent}, loaded once by the caller: asking
+    the database for each of ~6,700 coupons in turn kept the regeneration's transaction open for minutes.
 
     FUTURE coupons are fully re-projected from today's outstanding and rate.
     PAST coupons are frozen: an FRTB's historical payments were fixed at their
@@ -139,17 +157,14 @@ def _upsert_coupon(session, event: dict):
     Self-heal: if a past row is internally inconsistent (that partial-update
     artifact), restore the amount from its own recorded rate and outstanding.
     """
-    from sqlalchemy import select
-    stmt = select(CouponEvent).where(
-        CouponEvent.isin           == event["isin"],
-        CouponEvent.scheduled_date == event["scheduled_date"],
-    )
-    existing = session.execute(stmt).scalar_one_or_none()
+    key = (event["isin"], event["scheduled_date"])
+    existing = held.get(key)
     if existing is None:
-        session.add(CouponEvent(**{
+        held[key] = row = CouponEvent(**{
             k: v for k, v in event.items()
             if k in CouponEvent.__table__.columns.keys()
-        }))
+        })
+        session.add(row)
         return
 
     existing.payment_date = event["payment_date"]
@@ -750,19 +765,23 @@ def upsert_primary_yield(session, row: dict):
         ))
 
 
-def _upsert_mtm_snapshot(session, row: dict):
-    """Insert or refresh MtmSnapshot for the GSOM row's settlement date."""
+def _upsert_mtm_snapshot(session, row: dict, held: dict = None):
+    """Insert or refresh MtmSnapshot for the GSOM row's settlement date. `held` ({(isin, settlement_date): row}, every row
+    of the dates being stored) saves a query per security; without it the row is looked up."""
     from sqlalchemy import select
     isin  = row["isin"]
     sdate = row.get("settlement_date")
     now   = datetime.datetime.utcnow()
 
-    existing = session.execute(
-        select(MtmSnapshot).where(
-            MtmSnapshot.isin            == isin,
-            MtmSnapshot.settlement_date == sdate,
-        )
-    ).scalar_one_or_none()
+    if held is not None and sdate is not None:
+        existing = held.get((isin, sdate))
+    else:
+        existing = session.execute(
+            select(MtmSnapshot).where(
+                MtmSnapshot.isin            == isin,
+                MtmSnapshot.settlement_date == sdate,
+            )
+        ).scalar_one_or_none()
 
     if existing:
         existing.market_yield_pct        = row.get("market_yield_pct")
@@ -776,7 +795,7 @@ def _upsert_mtm_snapshot(session, row: dict):
         if session.is_modified(existing):          # a re-read that changed nothing is not new data (audit A1-06)
             existing.ingested_utc        = now
     else:
-        session.add(MtmSnapshot(
+        snap = MtmSnapshot(
             isin                    = isin,
             settlement_date         = sdate,
             yield_date              = row.get("yield_date"),
@@ -794,7 +813,10 @@ def _upsert_mtm_snapshot(session, row: dict):
             source_row_index        = int(row["source_row_index"]) if row.get("source_row_index") is not None else None,
             data_quality            = row.get("data_quality", "OK"),
             ingested_utc            = now,
-        ))
+        )
+        session.add(snap)
+        if held is not None:
+            held[(isin, sdate)] = snap
 
 
 def _security_to_row(sec) -> dict:
@@ -1887,6 +1909,7 @@ def rebuild_daily_flows(session, date_from: datetime.date = None,
     Returns the number of daily rows written.
     """
     from sqlalchemy import delete
+    _one_writer(session, "ladder")       # before the events are read, so the later run rebuilds from what the earlier committed
     date_from = date_from or datetime.date.today() - datetime.timedelta(days=120)
     date_to = date_to or datetime.date.today() + datetime.timedelta(days=365)
 
@@ -2032,9 +2055,16 @@ def run_pipeline(
         # ── 3. Upsert every fetched security ──────────────────────────────────
         # Also store next_coupon_date and last_coupon_date on the Security row
         # so the event generator can use them when re-reading from DB
+        # Everything already held is loaded ONCE (here and in step 4): a query per row from this far away kept each
+        # transaction open for minutes, and an overlapping run died waiting for it.
+        _one_writer(session, "securities")
+        known = session.query(Security).all()          # kept referenced: session.get() in _upsert_security then costs no query
+        dates = {r["settlement_date"] for r in fetched_rows if r.get("settlement_date")}
+        held_mtm = {(m.isin, m.settlement_date): m for m in
+                    session.query(MtmSnapshot).filter(MtmSnapshot.settlement_date.in_(dates))} if dates else {}
         for row in fetched_rows:
             _upsert_security(session, row)
-            _upsert_mtm_snapshot(session, row)
+            _upsert_mtm_snapshot(session, row, held_mtm)
         session.commit()
 
         # Store coupon anchor dates separately so we can restore them later
@@ -2057,24 +2087,28 @@ def run_pipeline(
 
         all_coupon_events   = []
         all_maturity_events = []
+        rows = [_security_to_row(sec) for sec in all_securities]
 
-        for sec in all_securities:
-            row = _security_to_row(sec)
+        _one_writer(session, "events")
+        held_maturities = {m.isin: m for m in session.query(MaturityEvent)}
+        held_coupons = {(c.isin, c.scheduled_date): c for c in session.query(CouponEvent)}
+
+        for row in rows:
 
             # Restore coupon anchor dates from today's fetch if available
-            if sec.isin in coupon_anchors:
-                row["last_coupon_date"], row["next_coupon_date"] = coupon_anchors[sec.isin]
+            if row["isin"] in coupon_anchors:
+                row["last_coupon_date"], row["next_coupon_date"] = coupon_anchors[row["isin"]]
 
             # Maturity event
             mat = generate_maturity_event(row)
             if mat:
-                _upsert_maturity(session, mat)
+                _upsert_maturity(session, mat, held_maturities)
                 all_maturity_events.append(mat)
 
             # Coupon schedule (empty for T-Bills)
             coupons = generate_coupon_schedule(row)
             for c in coupons:
-                _upsert_coupon(session, c)
+                _upsert_coupon(session, c, held_coupons)
             all_coupon_events.extend(coupons)
 
         session.commit()

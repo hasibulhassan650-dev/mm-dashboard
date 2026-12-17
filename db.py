@@ -1178,16 +1178,17 @@ def fix_all_sequences():
     for tname in id_tables:
         try:
             with engine.connect() as conn:
-                # NEVER move a sequence backwards. Another process (the GitHub backup run beside the PC's) may have
-                # taken ids from it and not yet committed their rows, so MAX(id) is behind the sequence; setting it to
-                # MAX(id) handed the same ids out twice and the next insert died on 'duplicate key (id)=N' (a whole
-                # pipeline step lost, 17-Nov and 20-Nov). The target is the larger of MAX(id) and the sequence's own position.
+                # NEVER move a sequence backwards. Another process (the GitHub backup run beside the PC's) takes ids from
+                # it all the time; rewinding it hands the same ids out twice and that run's next insert dies on 'duplicate
+                # key (id)=N' (a whole pipeline step lost: 17-Nov, 20-Nov). Reading the position in one statement and
+                # writing it in the next still rewound it by whatever the other run took in between (08, 10 and 16-Dec),
+                # so the test and the write are ONE statement, and a sequence that is not behind is not written at all.
                 seq = conn.execute(text(f"SELECT pg_get_serial_sequence('{tname}','id')")).scalar()
                 if not seq:
                     continue
-                last = conn.execute(text(f"SELECT last_value FROM {seq}")).scalar() or 1
                 conn.execute(text(
-                    f"SELECT setval('{seq}', GREATEST((SELECT COALESCE(MAX(id),1) FROM {tname}), {int(last)}, 1))"
+                    f"SELECT setval('{seq}', m.mx) FROM (SELECT MAX(id) AS mx FROM {tname}) m, {seq} s "
+                    f"WHERE m.mx > s.last_value OR (m.mx = s.last_value AND NOT s.is_called)"
                 ))
                 conn.commit()
         except Exception as exc:
