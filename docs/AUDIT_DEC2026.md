@@ -53,39 +53,50 @@ Findings resting only on those figures (A2-03, A5-12, A3-03's "Δ1W = Δ1M on ev
   - `audit.py --window 180`: 0 defects, 6 waiting.
   - Every dataset's latest date: deployed `/api/meta/status` = DB.
   - Vercel builds green for every commit.
-- **Not done:** the clean re-capture of the rendered pages. That page-level check is the one that would have caught the original call-money table, so it is owed. The pages now render per request from the same uncached API (757129e), but that is reasoning, not an observation.
+- **Not done then:** the clean re-capture of the rendered pages. **Done 17-Dec**, see below.
 
-## Queue (not reached, in order)
+## Finished 16/17-Dec-2026: the queue and the pending list
+
+Nothing is left in either. Each row was tested, mutation-checked where it is a guard, and pushed.
 
 | id | sev | finding | decision |
 |---|---|---|---|
-| A4-09 | S3 | Swallowing getters show "Nothing in this window" for a failed call; Freshness vanishes when the API fails | todo |
-| A4-07 | S3 | Login says "Incorrect password" on 429 or a network error; no logout | todo |
-| A5-06 | S3 | Forecast warning says future days "never will" fill in, then issues desk alerts built from those days | todo |
-| A3-09, A5-21, A5-23 | S3/S5 | "Deals" header is overnight only; raw enums (T_BILL, 3Y_FRTB, CB_REPO); one quantity written three ways | todo |
-| A3-13 | S5 | Rounding drift: parts rounded independently do not add to the total (schedule by product) | todo (one dp per table, or a "figures rounded" note) |
-| A2-10 | S5 | FX Market first KPI prints a bare "0.0500" delta | todo |
-| A3-16 | S5 | Server xlsx: dates stored as text, float noise, "PLANNED" text in a numeric column, cover in UTC | todo |
-| A4-10 | S4 | OMO Chrome fallback still waits with WebDriver `find_element`. Reached only when the no-browser path raises; it then fails loudly and never succeeds | todo (the CDP rewrite, as in bb_session) |
-| A2-02 (rest) | S2 | The guardian must not auto-clear a gap that still exists | todo |
-| A3-12, A4-14 | S6 | Ticker overlap, near-invisible volume axis; drilldown Prev/Next lands on holidays | todo |
-| L-02 (found in Phase 5) | S3 | A recovered alert stays open for hours. The hourly GitHub run skips the integrity gate when the desk PC has already refreshed, so #77 can close only from full_refresh (04/11/18Z, often late) or news_watch. news_watch ran 4 times in about 2 days despite its `:07,:37` cron (49220553654 at 05:35Z on 14-Dec, the last). So #77 kept a stale "pc-silent" title after the PC had read BB hourly from 06:00Z | owner's call: run the gate hourly anyway (hourly `validate.py` egress while Supabase is near its cap until 23-Dec), or have the skipped run reuse the PC's stored verdict (`pipeline_runs.quality`) with one SELECT. Also investigate why news_watch's cron barely fires |
+| A2-02 (rest) | S2 | A gap that had only been written off was reported as cleared | fixed 34ce24d |
+| A4-10 | S4 | OMO Chrome fallback could never succeed (WebDriver commands inside BB's page) | fixed e3f3dfe |
+| L-02 | S3 | Alerts and announcements waited for a full refresh | fixed 5f4a730 |
+| A5-06 | S3 | Forecast built desk alerts from days it said were not a liquidity net | fixed 0e9c6ea |
+| A3-09, A3-13, A5-21, A5-23, A2-10 | S3/S5 | Raw codes, mixed rounding and units, bare deltas | fixed 87c8573 + 260635e |
+| A3-12, A4-14 | S6 | Ticker overlap, volume axis, drilldown Prev/Next onto holidays; axis labels that read "1k 1k 2k" | fixed 87c8573 + 260635e, 79aad25 |
+| A4-07, A4-08, A4-09 | S3 | Wrong-password text for every failure, no sign-out; a desk entry "recorded" after the session ended; a failed call shown as "nothing" | fixed 91442cb |
+| A3-16 | S5 | Excel files: dates as text, float noise, raw field names, UTC stamps | fixed 1a825db |
+| A2-08 | S2 | OMO 31-Mar-2026 not held | searched under BB's own file numbers: 3d55f0c, and the follow-up in this commit (a missing file is an answer; the cloud's blocked try no longer cancels the PC's). BB's answer decides: stored, or recorded as BB's omission |
+| A2-09 | S2 | Exchange-rate holes since 25-Oct | verified: all nine days are on record as lost, with evidence. No change |
+| A5-17 | S3 | Corridor date | fixed a62ca8b: 02-Aug-2026, from BB's circular |
+| A1-03 | S2 | A day's call-money snapshot shown as final at midnight | fixed 89919fc: provisional until BB's table has been read on a later day |
+| A1-09, A1-12 (rest), A4-11 | S3 | Two rules for the OMO feed; step ids shown to readers; a bad yield date answered 500 | fixed 79aad25 |
+| A1-11 / A5-08 (rest) | S2 | 2027 holidays | fixed a8a91ee + 1a869c9, **live-proven** 17-Dec 04:32Z: 30 dates loaded from BB's circular, 31 coupons and 8 maturities re-dated, no OMO maturity left on a closure |
+| A1-06 (rest) | S3 | Auction, reserves, remittance and monetary rows re-stamped without a change | fixed fd974f2, 785afeb |
 
-## Pending (needs a BB source or a live check)
+### Found on the way (not in the five reports)
 
-| id | finding |
-|---|---|
-| A1-03 | The hour BB's call-money table becomes final; a blocked day's mid-afternoon snapshot is shown as final |
-| A2-08 | OMO 31-Mar-2026 has no rows and no recorded absence |
-| A2-09 | `fx_rates_daily` working-day holes since 25-Oct: four recorded, four to confirm |
-| A5-17 | Policy corridor effective date: 09-Aug vs the 02-Aug circular (BB box: last update 15-Feb-2026) |
-| A4-08 | Desk forms may say "recorded" after session expiry (not tested: needs a write) |
+| id | sev | finding | decision |
+|---|---|---|---|
+| N-01 | S2 | Two overlapping runs crashed each other's pipeline step (08, 10, 15 and 16-Dec) | fixed c064390 |
+| N-02 | S1 | The liquidity ladder booked the face value of an auction, not the cash paid: the drain was overstated by a net 25,650 cr over 154 settled days | fixed 0e9c6ea |
+| N-03 | S1 | Twelve database columns kept six digits: 12 OMO bid totals up to 0.05 cr off, 223 prices off in the fourth decimal | fixed fd974f2, **live-proven** 17-Dec (08-Dec repo bids read 19,822.71) |
+| N-04 | S1 | Ten auction rows held another unit or another column (13-Oct-2011 91D: taka for crore) | fixed fd974f2, **live-proven** |
+| N-05 | S3 | The corridor on the Overview was drawn on a fixed 8-12% scale, so the 7.50% floor stood at 8.00% | fixed 785afeb |
+| N-06 | S3 | Schedule advised "use the 1Y horizon" for a net figure; that horizon has the same gap | fixed 4ddb890 |
+| N-07 | S5/S6 | Page faults seen only by eye: touching panels, cut gauge labels, Guardian messages off the edge, phone KPI rows cutting figures | fixed 91442cb, 4ddb890 |
+
+**Process fault.** 87c8573 went to `main` with one failing test and the previous commit's message, because the commit was not chained to the test result. 260635e corrected both; nothing wrong reached the site. Commits now go out only after the typecheck and the whole suite pass.
+
+**Page check (17-Dec).** Every page was rendered on a clean cache against the live API at 1440 px, and the main ones at phone width: all 200, no sideways overflow, no console error. Most rows under "Found on the way" came from reading those captures.
 
 ## Won't fix
 
 | id | reason |
 |---|---|
 | A2-06 | `auction_events.weighted_avg_yield_pct` holds the cut-off yield. Every UI label already says cut-off. Renaming a production column is a schema change for no visible gain, so this is documented here instead. |
-| A4-11 | `/api/yields?date_from=garbage` returns 500, not 422. No page sends a free-text date. |
 | A1-15 | Day windows differ per series. Informational only; each page states its own range. |
 | A1-04 | The PC not running hourly, and GitHub's blocked reads. Known; alarmed since 2e2f41c. |

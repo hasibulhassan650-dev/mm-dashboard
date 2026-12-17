@@ -72,6 +72,24 @@ def test_when_the_challenge_cannot_be_cleared_the_blocked_page_is_returned_for_t
     assert B.bb_request("https://www.bb.org.bd/a").text == CHALLENGE
 
 
+def test_no_such_file_and_a_small_file_are_answers_not_a_challenge(monkeypatch):
+    # BB's 404 page is short, so asking for a release number BB never used read as "blocked" and started Chrome on it.
+    _fake_curl(monkeypatch, lambda has: "<html>404 Page Not Found</html>")
+    monkeypatch.setattr(B, "get_f5_cookies", lambda url: pytest.fail("no browser for a file that does not exist"))
+    monkeypatch.setattr(_Resp, "__init__", lambda self, t: self.__dict__.update(text=t, status_code=404, content=t.encode()))
+    assert B.bb_request("https://www.bb.org.bd/mediaroom/press_release/press/pr14002_20260401.pdf").status_code == 404
+    monkeypatch.setattr(_Resp, "__init__", lambda self, t: self.__dict__.update(text="%PDF-1.7 short", status_code=200, content=b"%PDF-1.7 short"))
+    assert B.bb_request("https://www.bb.org.bd/mediaroom/press_release/press/pr14002_20260401.pdf").content[:4] == b"%PDF"
+
+
+def test_the_challenge_for_a_pdf_is_cleared_on_a_page_not_on_the_pdf(monkeypatch):
+    _fake_curl(monkeypatch, lambda has: PAGE if has else CHALLENGE)
+    hops = []
+    monkeypatch.setattr(B, "get_f5_cookies", lambda url: hops.append(url) or ({"TS01": "x"}, "UA"))
+    B.bb_request("https://www.bb.org.bd/mediaroom/press_release/press/pr14002_20260401.pdf")
+    assert hops == ["https://www.bb.org.bd/en/index.php/mediaroom/press_release"], "a PDF has no table to wait for"
+
+
 def test_the_fetchers_that_github_could_not_read_all_go_through_bb_request():
     """exchange rates, interbank FX, repo, monetary and circulars failed (holidays has its own browser fallback, headless now) on every GitHub run: each was a plain
     request with no way past the challenge."""

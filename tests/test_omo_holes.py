@@ -39,9 +39,9 @@ def s():
     return s
 
 
-def _run(s, answer, now=NOW, parse=None):
+def _run(s, answer, now=NOW, parse=None, machine="pc"):
     asked, stored = [], []
-    out = H.heal_omo_holes(s, now, get=lambda u: asked.append(u) or answer(u), pause=0,
+    out = H.heal_omo_holes(s, now, get=lambda u: asked.append(u) or answer(u), pause=0, machine=machine,
                            parse=parse or (lambda b, hint, url: [{"transaction_date": HOLE}] if "pr14004_20260401" in url else []),
                            store=lambda sess, rows, n: stored.extend(rows))
     s.commit()
@@ -77,6 +77,13 @@ def test_a_request_bb_did_not_answer_proves_nothing(s, answer):
     assert json.loads(s.query(DataChange).one().detail)["conclusive"] is False
     assert _run(s, lambda u: pytest.fail("hammered"), now=NOW + datetime.timedelta(hours=1))[0] == []
     assert _run(s, lambda u: Resp(), now=NOW + datetime.timedelta(days=4))[2], "tried again some days later"
+
+
+def test_the_clouds_no_answer_does_not_cancel_the_pcs_try(s):
+    # 17-Dec-2026: GitHub, which BB challenges, asked first at 04 UTC, got no answer, and the PC would have waited three days.
+    _run(s, lambda u: Resp(200, b"<html>Please enable JavaScript"), machine="github")
+    assert _run(s, lambda u: pytest.fail("hammered"), now=NOW + datetime.timedelta(hours=7), machine="github")[0] == []
+    assert _run(s, lambda u: Resp(), now=NOW + datetime.timedelta(hours=2), machine="pc")[2], "the PC asks for itself"
 
 
 def test_a_gap_too_wide_to_ask_for_is_left_alone(s):

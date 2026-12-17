@@ -469,6 +469,7 @@ def quiet_chrome(options) -> bool:
 
 
 _HOP_COOKIES: dict = {}      # one F5 clearance per process, reused by every plain request
+_PRESS_LIST = "https://www.bb.org.bd/en/index.php/mediaroom/press_release"
 
 
 def bb_request(url: str, data: Optional[dict] = None, timeout: int = 40):
@@ -482,18 +483,25 @@ def bb_request(url: str, data: Optional[dict] = None, timeout: int = 40):
     from curl_cffi import requests as cf
     from fetchers.bb_health import looks_blocked_page
 
+    def answered(r):
+        # "No such file" and a file are answers. A 404 page is short, so it read as a challenge, and Chrome was started on an address
+        # that can never clear (the cloud spent 5 minutes on pr14002 on 17-Dec-2026, and part of the run's Chrome allowance).
+        return r.status_code == 404 or (r.content or b"")[:4] == b"%PDF" or not looks_blocked_page(r.text or "")
+
     def send(session):
         return session.post(url, data=data, timeout=timeout) if data else session.get(url, timeout=timeout)
 
     first = send(cf.Session(impersonate="chrome"))
-    if not looks_blocked_page(first.text or ""):
+    if answered(first):
         return first
+    # Chrome shows a PDF in a viewer that never has the table the wait looks for: clear the challenge on BB's press list instead.
+    page = _PRESS_LIST if url.lower().endswith(".pdf") else url
     for attempt in (1, 2):
         if "pair" not in _HOP_COOKIES or attempt == 2:
             try:
-                _HOP_COOKIES["pair"] = get_f5_cookies(url)
+                _HOP_COOKIES["pair"] = get_f5_cookies(page)
             except Exception as exc:
-                log.warning("bb_request: could not clear BB's challenge for %s (%s)", url, type(exc).__name__)
+                log.warning("bb_request: could not clear BB's challenge for %s (%s)", page, type(exc).__name__)
                 return first
         cookies, ua = _HOP_COOKIES["pair"]
         s = cf.Session(impersonate="chrome")
@@ -503,6 +511,6 @@ def bb_request(url: str, data: Optional[dict] = None, timeout: int = 40):
         for name, val in cookies.items():
             s.cookies.set(name, val, domain="www.bb.org.bd")
         r = send(s)
-        if not looks_blocked_page(r.text or ""):
+        if answered(r):
             return r
     return r

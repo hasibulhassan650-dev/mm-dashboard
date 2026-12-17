@@ -83,17 +83,20 @@ def look_for(urls: List[str], day: datetime.date, get: Callable, parse: Callable
             answers[name] = f"an OMO release as on {', '.join(map(str, sorted(days)))}" if rows else "another document"
         else:
             # A challenge page, a maintenance page or an error says nothing about the file.
-            answers[name] = f"not answered (HTTP {r.status_code}, not a PDF)"
+            kind = (getattr(r, "headers", None) or {}).get("content-type", "unknown type")
+            answers[name] = f"not answered (HTTP {r.status_code}, {len(r.content or b'')} bytes of {kind}, not a PDF)"
             return {"rows": [], "url": None, "answers": answers, "conclusive": False}
     return {"rows": [], "url": None, "answers": answers, "conclusive": True}
 
 
-def _settled(session, day, now) -> bool:
-    """Already searched: to a conclusion, or too recently to repeat."""
+def _settled(session, day, now, machine) -> bool:
+    """Already searched: to a conclusion, or by this machine too recently to repeat. BB challenges GitHub's address and not the desk
+    PC's, so the cloud's "no answer" at 04 UTC says nothing about the PC's run at 06 and must not cancel it."""
     from db import DataChange
     for ch in session.query(DataChange).filter(DataChange.change_class == CLASS).all():
         d = json.loads(ch.detail)
-        if d.get("day") == str(day) and (d.get("conclusive") or now - ch.changed_utc < datetime.timedelta(days=RETRY_DAYS)):
+        if d.get("day") == str(day) and (
+                d.get("conclusive") or d.get("machine") == machine and now - ch.changed_utc < datetime.timedelta(days=RETRY_DAYS)):
             return True
     return False
 
@@ -110,12 +113,15 @@ def found_days(session) -> set:
 
 
 def heal_omo_holes(session, now: Optional[datetime.datetime] = None, get: Callable = None, parse: Callable = None,
-                   store: Callable = None, pause: float = 2.0) -> List[str]:
+                   store: Callable = None, pause: float = 2.0, machine: Optional[str] = None) -> List[str]:
     from db import DataAbsence, DataChange
     from calendar_utils import is_working_day
     now = now or datetime.datetime.utcnow()
+    if machine is None:
+        from fetchers.news import machine as _machine
+        machine = _machine()
     for day in missing_days(session, now.date()):
-        if _settled(session, day, now):
+        if _settled(session, day, now, machine):
             continue
         prev, nxt = _neighbour(session, day, False), _neighbour(session, day, True)
         urls = candidates(prev, nxt, day, is_working_day) if prev and nxt else []
@@ -130,7 +136,7 @@ def heal_omo_holes(session, now: Optional[datetime.datetime] = None, get: Callab
             from engines.pipeline import _store_omo_txns as store
         got = look_for(urls, day, get, parse, pause)
         session.add(DataChange(changed_utc=now, change_class=CLASS, detail=json.dumps(
-            {"day": str(day), "conclusive": got["conclusive"], "found": got["url"], "answers": got["answers"]})))
+            {"day": str(day), "machine": machine, "conclusive": got["conclusive"], "found": got["url"], "answers": got["answers"]})))
         known = session.query(DataAbsence).filter_by(dataset="omo", absent_date=day).one_or_none()
         if got["rows"]:
             store(session, got["rows"], now)
