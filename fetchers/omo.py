@@ -40,8 +40,6 @@ OUTSTANDING CALCULATION:
 import datetime
 import logging
 import re
-import shutil
-import tempfile
 import time
 from io import BytesIO
 from pathlib import Path
@@ -686,36 +684,36 @@ def _chrome_major_version() -> Optional[int]:
     return get_chrome_version()
 
 
+# Either markup counts as "the page has content". Waiting only for the old one is what turned a BB rename into an
+# eleven-day silence.
+_PDF_LINKS = "a.pdf-file, a.pdf-list, a[href$='.pdf']"
+
+
 def _wait_for_content(drv, timeout: int = 60) -> bool:
-    """Wait until the page has real content (pdf-file links visible)."""
-    from selenium.webdriver.common.by import By
-    from selenium.webdriver.support.ui import WebDriverWait
-    from selenium.webdriver.support import expected_conditions as EC
-    try:
-        # Either markup counts as "the page has content". Waiting only for the
-        # old one is what turned a BB rename into an eleven-day silence.
-        WebDriverWait(drv, timeout).until(
-            EC.presence_of_element_located(
-                (By.CSS_SELECTOR, "a.pdf-file, a.pdf-list, a[href$='.pdf']"))
-        )
-        return True
-    except Exception:
-        return False
-
-
-def _wait_for_download(download_dir: str, prev_files: set, timeout: int = 40) -> Optional[str]:
-    """Wait for a new .pdf file to appear and finish downloading."""
-    deadline = time.time() + timeout
+    """Wait until the page has real content (pdf-file links visible). Asked through DevTools: since 08-Dec-2026 BB's pages
+    break WebDriver's own find/execute commands (see fetchers/bb_session.py), so waiting with those always timed out."""
+    from fetchers.bb_session import cdp_has
+    deadline, last = time.time() + timeout, None
     while time.time() < deadline:
-        current = {
-            str(f) for f in Path(download_dir).iterdir()
-            if f.suffix.lower() == ".pdf" and not f.name.endswith(".crdownload")
-        }
-        new = current - prev_files
-        if new:
-            return max(new, key=lambda p: Path(p).stat().st_mtime)
-        time.sleep(0.5)
-    return None
+        try:
+            if cdp_has(drv, _PDF_LINKS):
+                return True
+        except Exception as exc:              # the page is being replaced (F5's challenge reloads it): ask again
+            last = exc
+        time.sleep(1)
+    if last is not None:
+        log.warning("press release page: last DevTools error while waiting: %s", last)
+    return False
+
+
+def _click_next_page(drv) -> str:
+    """Click the listing's 'Next' button. 'next' when clicked, 'last' when BB has it disabled, 'absent' when there is none."""
+    r = drv.execute_cdp_cmd("Runtime.evaluate", {"returnByValue": True, "expression": (
+        "(function(){var li=document.querySelector('li#data_table_next');if(!li)return 'absent';"
+        "var a=li.querySelector('a');if(li.classList.contains('disabled')||!a)return 'last';a.click();return 'next';})()")})
+    if r.get("exceptionDetails"):
+        raise RuntimeError(f"the Next button could not be clicked: {r['exceptionDetails'].get('text')}")
+    return (r.get("result") or {}).get("value") or "absent"
 
 
 # ── Main fetch ────────────────────────────────────────────────────────────────
@@ -866,7 +864,7 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
     """
     1. Load BB press release page via Chrome
     2. Find all 'Open Market Operations' PDFs within days_back days (max max_files)
-    3. Download each PDF via Chrome auto-download
+    3. Download each PDF over plain HTTP with that Chrome's cookies
     4. Parse transactions with tenors and maturity dates
     Returns list of transaction dicts.
     """
@@ -880,7 +878,6 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
     from fetchers.bb_proxy import add_chrome_proxy
 
     cutoff_date  = datetime.date.today() - datetime.timedelta(days=days_back)
-    download_dir = tempfile.mkdtemp(prefix="bb_omo_")
     chrome_ver   = _chrome_major_version()
     driver       = None
     all_txns: List[Dict] = []
@@ -894,25 +891,9 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
         opts.add_argument("--disable-dev-shm-usage")
         add_chrome_proxy(opts)
         from fetchers.bb_session import quiet_chrome
-        headless = quiet_chrome(opts)
-        opts.add_experimental_option("prefs", {
-            "plugins.always_open_pdf_externally": True,
-            "download.default_directory":         download_dir,
-            "download.prompt_for_download":       False,
-            "download.directory_upgrade":         True,
-            "safebrowsing.enabled":               True,
-        })
+        quiet_chrome(opts)
 
         driver = uc.Chrome(options=opts, version_main=chrome_ver)
-        if headless:
-            # A windowless Chrome still downloads with the prefs above in current versions; this makes it explicit, so the
-            # PDFs land in download_dir whatever the Chrome version.
-            try:
-                driver.execute_cdp_cmd("Page.setDownloadBehavior", {"behavior": "allow", "downloadPath": download_dir})
-            except Exception as exc:
-                log.warning("could not set the headless download folder: %s", exc)
-
-        from selenium.webdriver.common.by import By
 
         # ── 1. Load press release page ────────────────────────────────────────
         log.info("Loading press release page…")
@@ -958,12 +939,13 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
 
             # Click DataTables "Next" button
             try:
-                next_li = driver.find_element(By.CSS_SELECTOR, "li#data_table_next")
-                if "disabled" in (next_li.get_attribute("class") or ""):
+                moved = _click_next_page(driver)
+                if moved == "last":
                     log.info("Last page reached (page %d)", page_num)
                     break
-                next_a = next_li.find_element(By.TAG_NAME, "a")
-                driver.execute_script("arguments[0].click()", next_a)
+                if moved == "absent":
+                    log.warning("Pagination stopped at page %d: BB's listing has no Next button", page_num)
+                    break
                 time.sleep(2)
                 page_num += 1
                 log.info("Navigated to page %d — %d OMO links so far", page_num, len(omo_links))
@@ -978,7 +960,10 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
             log.warning("No OMO PDFs found. days_back=%d", days_back)
             return []
 
-        time.sleep(1)  # brief settle before first download
+        # With this browser's cookies, over plain HTTP, as every other BB PDF is read: a windowless Chrome does not save
+        # downloads at all, so waiting for them in a folder never returned a release (tried on 17-Dec-2026, offline).
+        from fetchers.bb_session import bb_get_bytes, cdp_cookies, cdp_user_agent
+        cookies, ua = cdp_cookies(driver, BB_PRESS_URL), cdp_user_agent(driver)
 
         # ── 3. Download & parse each PDF ──────────────────────────────────────
         for entry in omo_links:
@@ -987,23 +972,16 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
             rdate      = entry["report_date"]
 
             log.info("  Downloading: %s", title)
-            prev_files = {
-                str(f) for f in Path(download_dir).iterdir()
-                if f.suffix.lower() == ".pdf"
-            }
-
-            driver.get(pdf_url)
-            time.sleep(1)
-
-            dl_path = _wait_for_download(download_dir, prev_files, timeout=40)
-
-            if dl_path:
-                pdf_bytes = Path(dl_path).read_bytes()
-                txns = parse_omo_pdf(pdf_bytes, rdate, pdf_url)
-                all_txns.extend(txns)
-                log.info("    → %d transactions", len(txns))
-            else:
-                log.warning("    Download timed out for %s", pdf_url)
+            try:
+                pdf_bytes = bb_get_bytes(pdf_url, cookies, ua)
+                if not pdf_bytes[:5].startswith(b"%PDF"):
+                    raise RuntimeError("not a PDF")
+            except Exception as exc:
+                log.warning("    Download failed for %s: %s", pdf_url, exc)
+                continue
+            txns = parse_omo_pdf(pdf_bytes, rdate, pdf_url)
+            all_txns.extend(txns)
+            log.info("    → %d transactions", len(txns))
 
     except Exception as exc:
         log.error("OMO fetch error: %s", exc, exc_info=True)
@@ -1013,7 +991,6 @@ def fetch_omo_data(days_back: int = 28, max_files: int = 20) -> List[Dict]:
                 driver.quit()
             except Exception:
                 pass
-        shutil.rmtree(download_dir, ignore_errors=True)
 
     log.info("OMO fetch complete: %d total transactions from %d PDFs",
              len(all_txns), len(omo_links))

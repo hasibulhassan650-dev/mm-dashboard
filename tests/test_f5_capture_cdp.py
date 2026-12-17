@@ -223,3 +223,55 @@ def test_no_agent_means_no_user_agent_header_of_our_own(monkeypatch):
     assert "User-Agent" not in sent["get"] and "User-Agent" not in sent["post"]
     bbs.bb_get(URL, {}, "UA-1")
     assert sent["get"]["User-Agent"] == "UA-1"
+
+
+# ── the OMO listing's own Chrome fallback (audit A4-10) ──────────────────────
+
+class _OmoListing(_BBPage):
+    """BB's press-release listing, two pages, on a page that breaks WebDriver."""
+    page = 1
+    current_url = None
+
+    def get(self, url, *_):
+        if self.current_url:           # undetected_chromedriver's get() first runs JavaScript in the page it is leaving
+            raise AssertionError(BROKEN)
+        self.current_url = url
+
+    @property
+    def page_source(self):
+        n = self.page
+        return (f"<table><tr><td>Open Market Operations as on {16 - n} December 2026 "
+                f"<a class='pdf-list' onclick=\"loadPDFDynamically('https://bb/pr{n}_202612{16 - n}.pdf')\">more....</a></td></tr></table>")
+
+    def execute_cdp_cmd(self, cmd, params):
+        if cmd == "DOM.querySelector":
+            return {"nodeId": 7 if "a.pdf-list" in params["selector"] else 0}
+        if cmd == "Network.getCookies":
+            return {"cookies": [{"name": "TS01", "value": "x"}]}
+        if cmd == "Runtime.evaluate" and "data_table_next" in params["expression"]:
+            if self.page == 2:
+                return {"result": {"value": "last"}}
+            type(self).page = 2
+            return {"result": {"value": "next"}}
+        return super().execute_cdp_cmd(cmd, params)
+
+
+def test_the_omo_fallback_reads_every_page_and_release_on_a_page_that_breaks_webdriver(chrome, monkeypatch):
+    """It is the last way left to read OMO when the plain route fails, and from 08-Dec it could not succeed: its wait, its
+    paging and its downloads all ran inside BB's page."""
+    from fetchers import omo
+    _OmoListing.page = 1
+    chrome.Chrome = _OmoListing
+    monkeypatch.setattr(bbs, "quiet_chrome", lambda o: True)
+    monkeypatch.setattr(omo, "_chrome_major_version", lambda: 158)
+    asked = []
+
+    def download(url, cookies, ua):
+        asked.append((url, cookies, ua))
+        return b"%PDF-1.4" if "pr1_" in url else b"<html>challenge</html>"
+    monkeypatch.setattr(bbs, "bb_get_bytes", download)
+    monkeypatch.setattr(omo, "parse_omo_pdf", lambda b, d, u: [{"transaction_date": d}])
+    got = omo.fetch_omo_data(days_back=3650)
+    assert [a[0] for a in asked] == ["https://bb/pr1_20261215.pdf", "https://bb/pr2_20261214.pdf"], "both pages are read"
+    assert all(a[1] == {"TS01": "x"} and a[2] == UA for a in asked), "the browser's own cookies and agent go with the request"
+    assert got == [{"transaction_date": __import__("datetime").date(2026, 12, 15)}], "a challenge page is never parsed as a release"
