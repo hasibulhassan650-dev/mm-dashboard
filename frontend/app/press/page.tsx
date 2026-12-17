@@ -5,6 +5,7 @@ import { Panel } from "@/components/terminal/ui";
 import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import Unavailable from "@/components/Unavailable";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -101,7 +102,7 @@ export default async function PressPage() {
       <div className="grid12">
         <Panel
           title="Bangladesh Bank Press Releases"
-          sub={`${feed.count} releases · last ${feed.window_days} days · as of ${feed.as_of}`}
+          sub={`${feed.count} releases · last ${feed.window_days} days · as of ${fmtDate(feed.as_of)}`}
           span={12}
           pad={false}
         >
@@ -118,10 +119,10 @@ export default async function PressPage() {
               <tbody>
                 {feed.releases.map((r) => (
                   <tr key={r.serial}>
-                    <td className="mono">{String(r.published_date).slice(0, 10)}</td>
+                    <td className="mono">{fmtDate(String(r.published_date).slice(0, 10))}</td>
                     <td><Chip c={r.category ?? "OTHER"} /></td>
                     <td className="mono" style={{ color: "var(--fg-mute)" }}>
-                      {r.subject_date ? String(r.subject_date).slice(0, 10) : "—"}
+                      {r.subject_date ? fmtDate(String(r.subject_date).slice(0, 10)) : "—"}
                     </td>
                     <td style={{ maxWidth: 520, whiteSpace: "normal", padding: "6px var(--pad)" }}>
                       {r.title}

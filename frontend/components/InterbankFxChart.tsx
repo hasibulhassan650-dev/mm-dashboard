@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, Legend,
 } from "recharts";
 import { InterbankFxRow } from "@/lib/api";
-import { fmtDateShort } from "@/lib/format";
+import { fmtDateShort, axisNum } from "@/lib/format";
 
 /** Turnover by segment (bars, stacked) against the spot weighted-average rate
  *  (line, right axis). Only SPOT has a rate — BB publishes none for forward or
@@ -75,7 +75,7 @@ export default function InterbankFxChart({ data }: { data: InterbankFxRow[] }) {
         <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis yAxisId="vol" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={(v) => `$${v}m`} width={52} />
+          <YAxis yAxisId="vol" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={(v) => `$${axisNum(v)}m`} width={52} />
           <YAxis yAxisId="rate" orientation="right" domain={[yMin, yMax]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={(v) => Number(v).toFixed(2)} width={52} />
           <Tooltip content={<FxTip />} />
           <Legend wrapperStyle={{ fontSize: 11, color: "var(--fg-mute)" }} />

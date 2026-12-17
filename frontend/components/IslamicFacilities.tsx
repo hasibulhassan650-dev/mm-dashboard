@@ -1,6 +1,8 @@
 import { Panel } from "@/components/terminal/ui";
 import Link from "next/link";
 import type { OmoInjection, OmoTxnRow } from "@/lib/api";
+import { fmtDate } from "@/lib/format";
+import { omoLabel } from "@/lib/terminal";
 
 /**
  * BB's liquidity to the Islamic banks: IBLF (Islamic Banks Liquidity Facility)
@@ -26,7 +28,7 @@ export default function IslamicFacilities({ inj, txns }: { inj: OmoInjection | n
   return (
     <Panel
       title="Islamic liquidity facilities — BB to Islamic banks"
-      sub={`outstanding as of ${inj.as_of} · BDT crore · same rows as the OMO page`}
+      sub={`outstanding as of ${fmtDate(inj.as_of)} · BDT crore · same rows as the OMO page`}
       span={12}
       pad={false}
       right={<Link href="/omo" style={{ fontSize: 11.5, color: "var(--info)", textDecoration: "none" }}>All OMO facilities →</Link>}
@@ -41,7 +43,7 @@ export default function IslamicFacilities({ inj, txns }: { inj: OmoInjection | n
           <tbody>
             {rows.length === 0 && (
               <tr><td colSpan={7} style={{ padding: "10px 12px", fontSize: 12.5, color: "var(--fg-mute)" }}>
-                No IBLF or MLS tranche is outstanding as of {inj.as_of}.</td></tr>
+                No IBLF or MLS tranche is outstanding as of {fmtDate(inj.as_of)}.</td></tr>
             )}
             {rows.map((r) => (
               <tr key={r.instrument}>
@@ -50,7 +52,7 @@ export default function IslamicFacilities({ inj, txns }: { inj: OmoInjection | n
                 <td className="r mono">{r.share_of_injected_pct == null ? "" : `${r.share_of_injected_pct.toFixed(1)}%`}</td>
                 <td className="r mono">{fmt(r.dealt_window_crore)}</td>
                 <td className="r mono">{r.wtd_rate_pct == null ? "—" : r.wtd_rate_pct.toFixed(2)}</td>
-                <td className="mono">{r.next_maturity ?? "—"}</td>
+                <td className="mono">{fmtDate(r.next_maturity)}</td>
                 <td className="r mono">{fmt(r.maturing_30d_crore)}</td>
               </tr>
             ))}
@@ -70,12 +72,12 @@ export default function IslamicFacilities({ inj, txns }: { inj: OmoInjection | n
             )}
             {ops.map((t, i) => (
               <tr key={`${t.transaction_date}-${t.instrument}-${t.maturity_date}-${i}`}>
-                <td className="mono">{String(t.transaction_date).slice(0, 10)}</td>
-                <td>{t.instrument}</td>
+                <td className="mono">{fmtDate(String(t.transaction_date).slice(0, 10))}</td>
+                <td>{omoLabel(t.instrument)}</td>
                 <td className="mono">{t.tenor_label}</td>
                 <td className="r mono">{fmt(t.accepted_bdt_crore, 2)}</td>
                 <td className="r mono">{t.rate_pct == null ? "—" : t.rate_pct.toFixed(2)}</td>
-                <td className="mono">{String(t.maturity_date).slice(0, 10)}</td>
+                <td className="mono">{fmtDate(String(t.maturity_date).slice(0, 10))}</td>
               </tr>
             ))}
           </tbody>

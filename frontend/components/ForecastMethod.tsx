@@ -1,7 +1,7 @@
 import { Panel } from "@/components/terminal/ui";
 import { Term } from "@/components/Explain";
 import { ForecastPayload, BacktestRow, ForecastModel } from "@/lib/api";
-import { byTenor } from "@/lib/tenor";
+import { byTenor, tenorLabel } from "@/lib/tenor";
 import spec from "@/lib/forecastMethod.json";
 
 /**
@@ -234,7 +234,7 @@ export default function ForecastMethod({ fc, label }: { fc: ForecastPayload; lab
                     <tbody>
                       {fam.map(r => (
                         <tr key={r.tenor}>
-                          <td style={strong}>{r.tenor}</td>
+                          <td style={strong}>{tenorLabel(r.tenor)}</td>
                           <td className="r mono">{r.n_obs}</td>
                           <td className="r mono">
                             {r.gap_lo != null && r.gap_hi != null ? `${signed(r.gap_lo)} to ${signed(r.gap_hi)}` : DASH}

@@ -11,7 +11,8 @@ function nz(n: number | null | undefined): n is number {
 /** Group with thousands separators, optional decimals. */
 export function fmtNum(n: number | null | undefined, dp = 0): string {
   if (!nz(n)) return DASH;
-  return n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const s = n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  return /^-[0.]+$/.test(s) ? s.slice(1) : s;   // an outflow of nothing is "0.00", never "-0.00"
 }
 
 /** BDT crore — e.g. "12,775 cr". */
@@ -30,6 +31,11 @@ export function fmtBDTmn(n: number | null | undefined, dp = 0): string {
 export function fmtUSDmn(n: number | null | undefined, dp = 1): string {
   if (!nz(n)) return DASH;
   return `$${fmtNum(n, dp)}m`;
+}
+
+/** A number on a chart axis, without the binary noise a computed tick carries: 11.209999999999999 -> "11.21". */
+export function axisNum(v: number | string): string {
+  return String(+Number(v).toFixed(2));
 }
 
 /** Percentage — e.g. "9.85%". Pass the value already in percent units. */

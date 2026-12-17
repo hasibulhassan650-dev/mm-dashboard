@@ -40,7 +40,7 @@ async function buildTicker(): Promise<TickItem[]> {
 
     // change of the two most-recent distinct readings (rounded to 2dp)
     const diff = (a?: number | null, b?: number | null) =>
-      a != null && b != null ? +(a - b).toFixed(2) : 0;
+      a != null && b != null ? +(a - b).toFixed(2) : null;   // null = nothing to compare with, which is not "no change"
 
     const ds = [...callmoney.daily_summary].sort((a, b) => a.trade_date.localeCompare(b.trade_date));
     if (ds.length) {
@@ -52,7 +52,7 @@ async function buildTicker(): Promise<TickItem[]> {
     // per-tenor yield: latest cut-off vs previous auction for that tenor
     const tenorDelta = (t: string) => {
       const rs = history.filter((r) => r.tenor_label === t).sort((a, b) => a.auction_date.localeCompare(b.auction_date));
-      return rs.length >= 2 ? diff(rs[rs.length - 1].cutoff_yield_pct, rs[rs.length - 2].cutoff_yield_pct) : 0;
+      return rs.length >= 2 ? diff(rs[rs.length - 1].cutoff_yield_pct, rs[rs.length - 2].cutoff_yield_pct) : null;
     };
     // every tenor on the live curve, shortest first - not a chosen few (a fixed list dropped 15Y and FRTB)
     for (const row of [...curve].sort((a, b) => byTenor(a.tenor_label, b.tenor_label))) {
@@ -71,11 +71,11 @@ async function buildTicker(): Promise<TickItem[]> {
     const res = [...ms].reverse().find((m) => m.gross_reserves_usd_bn != null);
     if (res?.gross_reserves_usd_bn != null) {
       const tt = lastTwo("gross_reserves_usd_bn");
-      ticks.push({ sym: "FX RES", val: "$" + res.gross_reserves_usd_bn.toFixed(2) + "B", d: tt ? diff(tt[0], tt[1]) : 0 });
+      ticks.push({ sym: "FX RES", val: "$" + res.gross_reserves_usd_bn.toFixed(2) + "B", d: tt ? diff(tt[0], tt[1]) : null });
     }
     if (macro.latest?.remittance_usd_mn != null) {
       const tt = lastTwo("remittance_usd_mn");
-      ticks.push({ sym: "REMIT", val: "$" + (macro.latest.remittance_usd_mn / 1000).toFixed(2) + "B", d: tt ? +((tt[0] - tt[1]) / 1000).toFixed(2) : 0 });
+      ticks.push({ sym: "REMIT", val: "$" + (macro.latest.remittance_usd_mn / 1000).toFixed(2) + "B", d: tt ? +((tt[0] - tt[1]) / 1000).toFixed(2) : null });
     }
   } catch { /* ticker degrades to whatever was collected */ }
   return ticks;

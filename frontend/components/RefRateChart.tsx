@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid, ReferenceLine,
 } from "recharts";
 import { RefRateRow } from "@/lib/api";
-import { fmtDateShort, fmtPct } from "@/lib/format";
+import { fmtDateShort, fmtPct, axisNum } from "@/lib/format";
 
 const PRODUCT_COLORS: Record<string, string> = {
   Overnight: "var(--s-sky)",
@@ -77,7 +77,7 @@ export default function RefRateChart({ rows, rateType, repoRate }: Props) {
         <LineChart data={chartData} margin={{ top: 4, right: 16, bottom: 4, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis domain={[yMin, yMax]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `${v}%`} width={42} />
+          <YAxis domain={[yMin, yMax]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `${axisNum(v)}%`} width={42} />
           <Tooltip content={<RRTooltip />} />
           {repoRate != null && (
             <ReferenceLine y={repoRate} stroke="var(--s-teal)" strokeDasharray="5 3" strokeOpacity={0.7}

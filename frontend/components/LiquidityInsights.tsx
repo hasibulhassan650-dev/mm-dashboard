@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Insights, InsightStatement } from "@/lib/api";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 
 /**
@@ -76,7 +76,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
       )}
       <div className="grid12" style={{ marginBottom: "var(--gap)" }}>
         <Panel title="Liquidity today" span={5}
-               sub={`from Bangladesh Bank's own data · ${data.as_of}`}>
+               sub={`from Bangladesh Bank's own data · call money ${r.inputs.call ? `of ${fmtDate(r.inputs.call.date)}` : "not available"}, operations to ${k.omo_known_to ? fmtDate(k.omo_known_to) : "an unknown date"} · worked out ${fmtDate(data.as_of)}`}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
             <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: "0.02em", color: REGIME_COLOR[r.label] }}>{r.label}</span>
             {r.position_in_corridor_pct != null && (
@@ -117,7 +117,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
 
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))" }}>
         {tile("BB net lending (stock)", n0(d.bb_net_lending_now_crore),
-              `crore outstanding · ${signed(d.bb_net_lending_change_crore)} in a week · known to ${k.omo_known_to ?? "?"}`)}
+              `crore outstanding · ${signed(d.bb_net_lending_change_crore)} in a week · known to ${k.omo_known_to ? fmtDate(k.omo_known_to) : "an unknown date"}`)}
         {tile("Overnight call money",
               r.inputs.call ? `${r.inputs.call.rate.toFixed(2)}%` : "—",
               d.call_change_bp == null ? "no reading a week earlier" : `${signed(d.call_change_bp)}bp vs a week earlier`)}
@@ -125,7 +125,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
               sec.crore == null ? `${sec.confirmed_days} of ${sec.days} working days confirmed — not summed` : "crore · + adds cash to banks",
               sec.crore == null ? "var(--warn)" : sec.crore >= 0 ? "var(--pos)" : "var(--neg)")}
         {tile("BB dollar operations, 7 days", d.fx.crore == null ? "none on record" : signed(d.fx.crore),
-              d.fx.crore == null ? `last BB FX auction we hold: ${k.last_fx_auction ?? "none"}` : "crore of taka · + buys, − sells dollars",
+              d.fx.crore == null ? `last BB FX auction we hold: ${k.last_fx_auction ? fmtDate(k.last_fx_auction) : "none"}` : "crore of taka · + buys, − sells dollars",
               d.fx.crore == null ? undefined : d.fx.crore >= 0 ? "var(--pos)" : "var(--neg)")}
         {tile("BB lending maturing in 7 days", n0(d.bb_lending_maturing_7d_crore),
               "crore · mostly rolled each week; a stock, not an alert")}
@@ -143,7 +143,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
               <tbody>
                 {data.calendar.map((c) => (
                   <tr key={c.date} style={c.holiday ? { opacity: 0.55 } : undefined}>
-                    <td className="mono">{c.weekday} {c.date}</td>
+                    <td className="mono">{c.weekday} {fmtDate(c.date)}</td>
                     <td className="r mono" style={{ color: c.securities_net_crore == null ? "var(--fg-mute)" : c.securities_net_crore >= 0 ? "var(--pos)" : "var(--neg)",
                                                    fontWeight: 700 }}>
                       {c.holiday ? "holiday" : c.securities_net_crore == null ? "unknown" : signed(c.securities_net_crore)}
@@ -153,7 +153,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
                     <td className="r mono" style={{ color: "var(--fg-mute)" }} title="maturing facilities are usually refinanced; not in the securities net">{signed(c.omo_rolloff_crore)}</td>
                     <td style={{ fontSize: 11, color: "var(--fg-mute)", whiteSpace: "normal" }}>{c.basis}</td>
                     <td style={{ fontSize: 11, whiteSpace: "normal" }}>
-                      {c.events.map((e) => <span key={e.id} title="from the news — not BB data, not in any figure" style={{ color: "var(--info)" }}>● {(e.summary ?? "event").slice(0, 60)} </span>)}
+                      {c.events.map((e) => <span key={e.id} title="from the news — not BB data, not in any figure" style={{ color: "var(--info)" }}>● {e.summary ?? "event"} </span>)}
                     </td>
                   </tr>
                 ))}
@@ -161,7 +161,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
             </table>
           </div>
           <div style={{ padding: "8px 12px", fontSize: 11.5, color: "var(--fg-mute)", borderTop: "1px solid var(--border)", lineHeight: 1.7 }}>
-            {data.sign_convention} OMO operations are known up to {k.omo_known_to ?? "unknown"}; the auction calendar is published up to {k.auction_calendar_to ?? "unknown"}.
+            {data.sign_convention} OMO operations are known up to {k.omo_known_to ? fmtDate(k.omo_known_to) : "unknown"}; the auction calendar is published up to {k.auction_calendar_to ? fmtDate(k.auction_calendar_to) : "unknown"}.
             A day beyond it shows <b>unknown</b>, never zero. Offered auction amounts are what BB announced; it may accept less.
           </div>
         </Panel>

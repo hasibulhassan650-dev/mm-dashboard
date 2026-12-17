@@ -124,7 +124,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
           right={<DownloadButton data={summary} filename="callmoney_daily" />}>
           <div className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
             <table className="dt">
-              <thead><tr><th>Date</th><th className="r">O/N WAR</th><th className="r">High</th><th className="r">Low</th><th className="r">O/N Vol (cr)</th><th className="r">Deals</th><th className="r">Total Vol (cr)</th></tr></thead>
+              <thead><tr><th>Date</th><th className="r">O/N WAR</th><th className="r">High</th><th className="r">Low</th><th className="r">O/N Vol (cr)</th><th className="r">O/N Deals</th><th className="r">Total Vol (cr)</th><th className="r">Total Deals</th></tr></thead>
               <tbody>
                 {[...summary].reverse().map((r, i) => (
                   <tr key={i}>
@@ -135,6 +135,7 @@ export default async function CallMoneyPage({ searchParams }: { searchParams: Pr
                     <td className="r mono">{fmtNum(r.overnight_volume_crore, 2)}</td>
                     <td className="r mono">{r.overnight_deals ?? "—"}</td>
                     <td className="r mono">{fmtNum(r.total_volume_crore, 2)}</td>
+                    <td className="r mono">{r.total_deals ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

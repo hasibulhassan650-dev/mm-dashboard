@@ -148,6 +148,17 @@ FACILITY_NOTES = {
 }
 
 
+def facility_name(key: str) -> str:
+    """The name a reader knows: AR -> 'Assured Repo', CB_REPO -> 'CB Repo'; IBLF stays IBLF. The label comes from the key, so a
+    facility BB introduces is named without an edit here; AR alone is a code no reader can be expected to know."""
+    if key == "AR":
+        return FACILITY_NOTES["AR"][0]
+    if "_" not in key:
+        return key
+    head, *rest = key.split("_")
+    return " ".join([head.upper()] + [w.capitalize() for w in rest])
+
+
 def outstanding_by_day(txns, date_from: datetime.date, date_to: datetime.date) -> Dict:
     """OMO outstanding per product per day, with what it means for market liquidity.
 

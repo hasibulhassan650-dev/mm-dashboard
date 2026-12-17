@@ -63,7 +63,7 @@ export default async function FxPage({ searchParams }: { searchParams: Promise<{
               <span className="mono">{fmtDate(c.date)}</span>{" · BB "}{c.side === "sell" ? "sold" : "bought"}{" "}
               <b className="mono">${c.amount_usd_mn.toLocaleString("en-US")}m</b>{" "}
               <span style={{ color: "var(--warn)" }}>{c.verdict === "WAITING" ? "awaiting BB's page" : c.verdict === "CONFLICT" ? "differs from BB's row" : "still not on BB's page"}</span>
-              {c.bb_amount_usd_mn != null && <> (BB row {c.bb_date}: <span className="mono">${c.bb_amount_usd_mn.toLocaleString("en-US")}m</span>)</>}
+              {c.bb_amount_usd_mn != null && <> (BB row {fmtDate(c.bb_date)}: <span className="mono">${c.bb_amount_usd_mn.toLocaleString("en-US")}m</span>)</>}
               <div style={{ fontSize: 11, color: "var(--fg-mute)" }}>
                 {c.note}
                 {c.urls.slice(0, 3).map((u, j) => <a key={j} href={safeHref(u)} target="_blank" rel="noreferrer" style={{ marginLeft: 8 }}>press report {j + 1} ↗</a>)}

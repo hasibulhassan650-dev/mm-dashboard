@@ -12,6 +12,17 @@ function hoursSince(iso: string | null): number {
   return (Date.now() - parseTs(iso).getTime()) / 3.6e6;
 }
 
+/** What is wrong, by failure class (engines/failures.py). "Failing to read Bangladesh Bank" was said of a feed BB had served
+ *  and our own parser had refused, which sends the reader looking for the fault in the wrong place. */
+function failureWords(cls: string): string {
+  if (cls === "PARSE_DEGRADED") return "was served by BB, but our reader could not make sense of part of it";
+  if (cls === "DB_CONSTRAINT") return "was read, but a row BB printed is refused by our checks";
+  if (cls === "PDF_UNSERVED") return "lists a file on BB's site that BB does not serve";
+  if (cls === "BB_DOWN") return "cannot be read: BB's site is down or under maintenance";
+  if (cls === "UNKNOWN") return "reports an error nobody has classified yet";
+  return "could not be read from Bangladesh Bank";
+}
+
 export default function UpdateStatus() {
   const [open, setOpen] = React.useState(false);
   const s = useStatus();   // the tab's one shared status poll (lib/statusStore.ts)
@@ -80,9 +91,9 @@ export default function UpdateStatus() {
               s.data_health.ok && (s.data_health.open_failures ?? []).length > 0 ? (
                 <div style={{ fontSize: 11.5, color: "var(--warn)", marginBottom: 10 }}>
                   ⚠ Data integrity: stored data passes its checks, but{" "}
-                  <b>{s.data_health.open_failures!.map((f) => f.step).join(", ")}</b>{" "}
-                  {s.data_health.open_failures!.length === 1 ? "is" : "are"} failing to read Bangladesh Bank
-                  {s.data_health.open_failures![0].first_failed_utc ? ` (since ${fmtDate(s.data_health.open_failures![0].first_failed_utc)})` : ""}
+                  {s.data_health.open_failures!.map((f, i) => (
+                    <React.Fragment key={f.step}>{i ? "; " : ""}<b>{f.step}</b>{" "}{failureWords(f.class)}{f.first_failed_utc ? ` (since ${fmtDate(f.first_failed_utc)})` : ""}</React.Fragment>
+                  ))}
                 </div>
               ) : s.data_health.ok ? (
                 <div style={{ fontSize: 11.5, color: "var(--pos)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>

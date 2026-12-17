@@ -4,6 +4,7 @@ import { Panel, KpiCard, DataTable, SegTabs, LegendToggle, CorridorViz, DrillMod
 import { LineChart, StackedArea, type LineSeries, type StackCat } from "@/components/terminal/charts";
 import { useTheme } from "@/components/terminal/ThemeProvider";
 import { fmtNum } from "@/lib/format";
+import { tenorLabel } from "@/lib/tenor";
 
 interface Drill { title: string; sub?: string; rows: DrillRow[]; footer?: React.ReactNode }
 
@@ -19,7 +20,7 @@ export function tenorDrill(tenors: string[], today: number[], weekAgo: (number |
   const rows: DrillRow[] = [{ k: "Cut-off yield (today)", v: <span className="mono">{today[i].toFixed(3)}%</span> }];
   if (weekAgo) rows.push(refRow("1 week ago", today[i], weekAgo[i]));
   if (monthAgo) rows.push(refRow("1 month ago", today[i], monthAgo[i]));
-  return { title: `${tenors[i]} tenor`, sub: "sovereign cut-off yield", rows, footer: "Open the Yields page → Auction Explorer for this tenor's full history." };
+  return { title: `${tenorLabel(tenors[i])} tenor`, sub: "sovereign cut-off yield", rows, footer: "Open the Yields page → Auction Explorer for this tenor's full history." };
 }
 
 /** Build an OMO day drill-down from a pivoted series row. */
@@ -31,7 +32,7 @@ export function omoDayDrill(row: Record<string, number | string>, cats: StackCat
 }
 
 export interface OmoAuctionRow { date: string; inst: string; tenor: string; accepted: number; rate: number | null; direction: string }
-export interface SecAuctionRow { sec: string; accepted: number; cutoff: number; cover: number | null }
+export interface SecAuctionRow { sec: string; date: string; accepted: number; cutoff: number; cover: number | null }
 
 export interface OverviewData {
   kpis: Kpi[];
@@ -64,13 +65,14 @@ export default function OverviewView({ d }: { d: OverviewData }) {
     { key: "date", label: "Date" },
     { key: "inst", label: "Instrument", render: (r) => <span className="pill-inst">{r.inst}</span> },
     { key: "tenor", label: "Tenor", mono: true },
-    { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
+    { key: "accepted", label: "Accepted (cr)", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
     { key: "rate", label: "Rate", align: "r", mono: true, render: (r) => (r.rate != null ? r.rate.toFixed(2) + "%" : "—") },
     { key: "direction", label: "Flow", align: "r", render: (r) => <span style={{ color: "var(--fg-dim)" }}>{r.direction === "INJECTION" ? "↑ Inject" : "↓ Absorb"}</span> },   // direction, not good/bad (audit A5-13)
   ];
   const secCols: Col<SecAuctionRow>[] = [
     { key: "sec", label: "Security" },
-    { key: "accepted", label: "Accepted", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
+    { key: "date", label: "Auction" },
+    { key: "accepted", label: "Accepted (cr)", align: "r", mono: true, render: (r) => fmtNum(r.accepted, 2) },
     { key: "cutoff", label: "Cut-off", align: "r", mono: true, render: (r) => r.cutoff.toFixed(2) + "%" },
     { key: "cover", label: "Cover", align: "r", mono: true, render: (r) => (r.cover != null ? r.cover.toFixed(2) + "×" : "—") },
   ];
@@ -81,7 +83,7 @@ export default function OverviewView({ d }: { d: OverviewData }) {
       <div className="grid12">
         <Panel title="Yield Curve" sub="cut-off yields · click a tenor for detail" span={7}
           right={<SegTabs tabs={["vs 1W", "vs 1M"]} value={curveMode} onChange={setCurveMode} />}>
-          <LineChart labels={d.tenors} series={series} height={300} showGrid={grid}
+          <LineChart labels={d.tenors.map(tenorLabel)} series={series} height={300} showGrid={grid}
             onPointClick={(i) => setDrill(tenorDrill(d.tenors, d.today, d.weekAgoRef, d.monthAgoRef, i))} />
         </Panel>
         <Panel title="Policy Rate Corridor" sub="Interest-rate corridor & call rate" span={5}>
@@ -95,7 +97,7 @@ export default function OverviewView({ d }: { d: OverviewData }) {
         <Panel title="Latest OMO Operations" sub="Repo · facilities" span={7} pad={false}>
           <DataTable cols={omoCols} rows={d.omoAuctions} />
         </Panel>
-        <Panel title="Securities Auctions" sub="T-bills & T-bonds" span={5} pad={false}>
+        <Panel title="Securities Auctions" sub="latest auction of every tenor on the curve" span={5} pad={false}>
           <DataTable cols={secCols} rows={d.secAuctions} />
         </Panel>
       </div>

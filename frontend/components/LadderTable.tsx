@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, useState } from "react";
 import type { LiquidityForecastDay } from "@/lib/api";
 import { fmtCrore, fmtDate, fmtNum } from "@/lib/format";
+import { omoLabel } from "@/lib/terminal";
 
 /**
  * The day-by-day ladder, with each row expandable into the OMO products behind
@@ -178,7 +179,7 @@ function Side({ title, items, tone, note }: {
             {items.map((i) => (
               <div key={i.instrument} style={{ display: "flex", justifyContent: "space-between",
                                                gap: 16 }}>
-                <span>{i.instrument}</span>
+                <span>{omoLabel(i.instrument)}</span>
                 <span className="mono" style={{ color: tone }}>{fmtCrore(i.crore)}</span>
               </div>
             ))}

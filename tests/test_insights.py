@@ -156,7 +156,7 @@ class TestTheRankedStatements:
 
     def test_the_coverage_statement_says_what_the_view_does_not_know(self):
         cov = [s for s in self._stmts() if s["id"] == "coverage"][0]
-        assert "2026-11-12" in cov["detail"] and "2026-12-01" in cov["detail"] and "never zero" in cov["detail"]
+        assert "12 Nov 26" in cov["detail"] and "01 Dec 26" in cov["detail"] and "never zero" in cov["detail"]
 
     def test_an_unknown_regime_is_a_watch_item_not_silence(self):
         out = self._stmts(reg=I.regime(None, None, None))

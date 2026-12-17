@@ -310,20 +310,22 @@ def day_detail(session, date: str) -> dict:
     """
     day = _d(date)
     rows = session.execute(text("""
-        SELECT instrument, direction, tenor_label, MIN(rate_pct) AS rate_pct,
-               SUM(accepted_bdt_crore) AS crore, MIN(transaction_date) AS from_date,
+        SELECT instrument, direction, tenor_label, rate_pct,
+               SUM(accepted_bdt_crore) AS crore, transaction_date AS from_date,
                'MATURING' AS leg
         FROM omo_transactions
         WHERE accepted_bdt_crore > 0 AND maturity_date = :d
-        GROUP BY instrument, direction, tenor_label
+        GROUP BY instrument, direction, tenor_label, rate_pct, transaction_date
         UNION ALL
-        SELECT instrument, direction, tenor_label, MIN(rate_pct) AS rate_pct,
-               SUM(accepted_bdt_crore) AS crore, MIN(maturity_date) AS from_date,
+        SELECT instrument, direction, tenor_label, rate_pct,
+               SUM(accepted_bdt_crore) AS crore, maturity_date AS from_date,
                'DEALT' AS leg
         FROM omo_transactions
         WHERE accepted_bdt_crore > 0 AND transaction_date = :d
-        GROUP BY instrument, direction, tenor_label"""), {"d": str(day)}).fetchall()
+        GROUP BY instrument, direction, tenor_label, rate_pct, maturity_date"""), {"d": str(day)}).fetchall()
 
+    # One row per rate and other date. Grouped by tenor alone, two deals at different rates or from different days showed the
+    # LOWER rate and the EARLIER date for the whole amount.
     omo: List[dict] = []
     by_instrument: Dict[str, dict] = {}
     for r in rows:

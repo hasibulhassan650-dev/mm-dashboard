@@ -3,6 +3,8 @@
 import type {
   YieldRow, OmoOutstandingRow, CallMoneyResult, FxAuctionRow, ProvisionalYield,
 } from "@/lib/api";
+import { fmtDateShort } from "@/lib/format";
+import { tenorLabel } from "@/lib/tenor";
 import type { StackCat } from "@/components/terminal/charts";
 import type { ComboRow } from "@/components/terminal/charts";
 
@@ -31,6 +33,10 @@ export const OMO_INSTRUMENTS: OmoInstrument[] = [
 ];
 export const OMO_ABSORPTION_KEYS = new Set(OMO_INSTRUMENTS.filter((i) => i.direction === "ABSORPTION").map((i) => i.key));
 const OMO_META = new Map(OMO_INSTRUMENTS.map((i) => [i.key, i]));
+/** The name a reader sees for a BB facility: "CB_REPO" -> "Repo", "AR" -> "Assured Repo"; an unknown one keeps its own code. */
+export function omoLabel(key: string): string {
+  return OMO_META.get(key)?.label ?? key.replace(/_/g, " ");
+}
 const OMO_FALLBACK_COLORS = ["var(--s-indigo)", "var(--s-teal)", "var(--s-amber)", "var(--s-violet)", "var(--s-red)", "var(--s-sky)"];
 
 // Back-compat: the full category list (all instruments), StackCat-shaped.
@@ -44,17 +50,12 @@ export function omoCatsFromData(rows: OmoOutstandingRow[]): StackCat[] {
   const cats: StackCat[] = [];
   for (const i of OMO_INSTRUMENTS) if (present.has(i.key)) cats.push({ key: i.key, label: i.label, color: i.color, desc: i.desc });
   let f = 0;
-  for (const k of [...present].sort()) if (!OMO_META.has(k)) cats.push({ key: k, label: k, color: OMO_FALLBACK_COLORS[f++ % OMO_FALLBACK_COLORS.length], desc: "OMO facility (unclassified)" });
+  for (const k of [...present].sort()) if (!OMO_META.has(k)) cats.push({ key: k, label: omoLabel(k), color: OMO_FALLBACK_COLORS[f++ % OMO_FALLBACK_COLORS.length], desc: "OMO facility (unclassified)" });
   return cats;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function shortDay(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]}`;
-}
-export { shortDay };
+export const shortDay = fmtDateShort;   // Dhaka's date, not the viewer's
 
 /** Keep ~maxLabels x-axis labels, blanking the rest (for dense time series). */
 export function sparseLabels(items: string[], maxLabels = 8): string[] {
@@ -148,6 +149,26 @@ export function buildCurve(curve: YieldRow[], history: YieldRow[]): CurveBuild {
   const monthAgoRef = hasHistory ? tenors.map((t) => pickAsOf(t, target(30))) : null;
   const line = (ref: (number | null)[] | null) => ref ? ref.map((v, i) => v ?? today[i]) : null;
   return { tenors, today, latestDate, weekAgo: line(weekAgoRef), monthAgo: line(monthAgoRef), weekAgoRef, monthAgoRef };
+}
+
+/** What the curve's shape is, in words. Long end minus short end alone called a curve "Upward" whose 2Y sat 75 bps UNDER its
+ *  91D, so the point that breaks the slope is named. `tenors` run shortest first. */
+export function curveShape(tenors: string[], yields: number[]): { text: string; tone: "pos" | "neg" | "" } {
+  if (yields.length < 2) return { text: "—", tone: "" };
+  const last = yields.length - 1;
+  const bp = Math.round((yields[last] - yields[0]) * 100);
+  if (bp === 0) return { text: "Flat, end to end", tone: "" };
+  const up = bp > 0;
+  // the deepest move against the slope, between consecutive points of the curve
+  let worst = 0, from = 0, to = 0, peak = 0;
+  for (let i = 1; i <= last; i++) {
+    const back = up ? yields[peak] - yields[i] : yields[i] - yields[peak];
+    if (back > worst) { worst = back; from = peak; to = i; }
+    if (up ? yields[i] > yields[peak] : yields[i] < yields[peak]) peak = i;
+  }
+  const w = Math.round(worst * 100);
+  if (w < 5) return { text: up ? "Upward" : "Inverted", tone: up ? "pos" : "neg" };
+  return { text: `${up ? "Upward with a dip" : "Inverted with a hump"}: ${tenorLabel(tenors[to])} is ${w} bps ${up ? "below" : "above"} ${tenorLabel(tenors[from])}`, tone: "" };
 }
 
 /** Per-tenor historical yield series (most recent N), for KPI sparklines. */

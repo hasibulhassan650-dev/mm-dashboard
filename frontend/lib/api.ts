@@ -1116,6 +1116,11 @@ export interface FxAuctionRow {
 
 export interface DrilldownResult {
   date: string;
+  /** By BB's calendar (holidays and declared working Saturdays). Optional: an older deployed API omits them. */
+  prev_workday?: string;
+  next_workday?: string;
+  /** Why the banks were closed that day ("Victory Day", "weekend"); null on a working day. */
+  closed_reason?: string | null;
   summary: {
     maturity_inflow_mill: number; coupon_inflow_mill: number;
     total_inflow_mill: number; auction_outflow_mill: number; net_borrowing_mill: number;

@@ -44,11 +44,8 @@ def _updown(v: float, up: str, down: str) -> str:
 
 
 def _name(instrument: str) -> str:
-    """CB_REPO -> 'CB Repo'; IBLF stays IBLF. The label comes from the key: no list of products."""
-    if "_" not in instrument:
-        return instrument
-    head, *rest = instrument.split("_")
-    return " ".join([head.upper()] + [w.capitalize() for w in rest])
+    """The API's own name for the facility, so the brief and the page beside it use one ('AR' -> 'Assured Repo')."""
+    return _insights().OL.facility_name(instrument)
 
 
 def _weekday(iso: Optional[str], fallback: str = "") -> str:

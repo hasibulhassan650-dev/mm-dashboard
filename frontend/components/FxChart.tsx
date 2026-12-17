@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid,
 } from "recharts";
 import { FxAuctionRow } from "@/lib/api";
-import { fmtDateShort, fmtUSDmn, fmtRate } from "@/lib/format";
+import { fmtDateShort, fmtUSDmn, fmtRate, axisNum } from "@/lib/format";
 
 const SERIES = [
   { key: "wavg",     label: "Wtd Avg Rate", color: "var(--s-sky)" },
@@ -66,7 +66,7 @@ export default function FxChart({ data }: { data: FxAuctionRow[] }) {
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
           <YAxis yAxisId="rate" domain={[yMin, yMax]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => v.toFixed(2)} width={50} />
-          <YAxis yAxisId="vol" orientation="right" tick={{ fill: "var(--border)", fontSize: 10 }} tickFormatter={v => `$${v}m`} width={46} />
+          <YAxis yAxisId="vol" orientation="right" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `$${axisNum(v)}m`} width={46} />
           <Tooltip content={<FxTooltip />} />
           <Area yAxisId="vol" type="monotone" dataKey="accepted" name="Accepted ($m)"
             fill="var(--s-blue)" stroke="var(--s-blue)" fillOpacity={0.35} strokeWidth={1} dot={false}

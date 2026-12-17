@@ -66,6 +66,12 @@ def _d(v) -> Optional[datetime.date]:
         return None
 
 
+def _day(v) -> str:
+    """'2026-12-13' -> '13 Dec 26', the one date format of the site."""
+    d = _d(v)
+    return d.strftime("%d %b %y") if d else str(v)
+
+
 def _num(v) -> Optional[float]:
     try:
         return None if v is None else float(v)
@@ -97,7 +103,9 @@ def regime(call: Optional[dict], corridor: Optional[dict], fresh: Optional[dict]
         out["label"] = SURPLUS
     else:
         out["label"] = BALANCED
-    out["why"].append(f"overnight call money {c:.2f}% is {abs(spread_repo):.2f} points {'above' if spread_repo > 0 else 'below'} the "
+    # the day the rate is FROM: on 17-Dec, after Victory Day, "Liquidity today" rested on 15-Dec's call money without saying so
+    dated = f" ({_day((call or {}).get('date'))})" if (call or {}).get("date") else ""
+    out["why"].append(f"overnight call money{dated} {c:.2f}% is {abs(spread_repo):.2f} points {'above' if spread_repo > 0 else 'below'} the "
                       f"{repo:.2f}% repo rate (corridor {sdf:.2f}% - {slf:.2f}%)"
                       + (" [provisional: today's table is still running]" if (call or {}).get("provisional") else ""))
     if fresh:
@@ -105,7 +113,7 @@ def regime(call: Optional[dict], corridor: Optional[dict], fresh: Optional[dict]
         if inj is not None and park is not None:
             # GROSS dealing: a weekly 7-day repo roll is most of it (08-Dec: 22,131 dealt, 20,960 matured), so it is never
             # presented as new money (audit A5-01)
-            out["why"].append(f"on {fresh.get('date')} BB's lending operations totalled {inj:,.0f} cr (gross, including "
+            out["why"].append(f"on {_day(fresh.get('date'))} BB's lending operations totalled {inj:,.0f} cr (gross, including "
                               f"roll-overs of maturing repos) while banks placed {park:,.0f} cr at the SDF")
             if inj >= SEGMENTED_MIN_CRORE and park >= SEGMENTED_MIN_CRORE:
                 out["segmented"] = True
@@ -257,14 +265,14 @@ def rank_insights(reg: dict, drivers: dict, calendar: List[dict], omo: Optional[
                          {"call_change_bp": bp}, [{"label": "Call money", "href": "/callmoney"}]))
     for m in (drivers.get("movers") or [])[:3]:
         out.append(_stmt(f"mover_{m['instrument']}", "info",
-                         f"{m['instrument'].replace('_', ' ')} stock {'rose' if m['change_crore'] > 0 else 'fell'} {abs(m['change_crore']):,.0f} cr in a week",
-                         f"{m['instrument'].replace('_', ' ')} outstanding {m['then_crore']:,.0f} -> {m['now_crore']:,.0f} cr "
+                         f"{OL.facility_name(m['instrument'])} stock {'rose' if m['change_crore'] > 0 else 'fell'} {abs(m['change_crore']):,.0f} cr in a week",
+                         f"{OL.facility_name(m['instrument'])} outstanding {m['then_crore']:,.0f} -> {m['now_crore']:,.0f} cr "
                          f"({'absorption' if m.get('direction') == 'ABSORPTION' else 'BB lending'}).",
                          {"change_crore": m["change_crore"]}, [{"label": "OMO", "href": "/omo"}]))
     known = [d for d in calendar if d.get("securities_net_crore") is not None]
     drains = sorted((d for d in known if d["securities_net_crore"] <= -LARGE_DAY_CRORE), key=lambda d: d["securities_net_crore"])
     for d in drains[:2]:
-        out.append(_stmt(f"drain_{d['date']}", "alert", f"{d['weekday']} {d['date']}: government securities drain {abs(d['securities_net_crore']):,.0f} cr",
+        out.append(_stmt(f"drain_{d['date']}", "alert", f"{d['weekday']} {_day(d['date'])}: government securities drain {abs(d['securities_net_crore']):,.0f} cr",
                          f"Auction settlements {d['auction_out_crore'] or 0:,.0f} cr against {d['govt_inflow_crore'] or 0:,.0f} cr of coupons "
                          f"and principal ({d['basis']}).", {"securities_net_crore": d["securities_net_crore"]},
                          [{"label": "Day detail", "href": f"/drilldown?date={d['date']}"}, {"label": "Cash flows", "href": "/cashflows"}]))
@@ -276,15 +284,16 @@ def rank_insights(reg: dict, drivers: dict, calendar: List[dict], omo: Optional[
                              {"cumulative_crore": cum, "days": len(known)}, [{"label": "Cash flows", "href": "/cashflows"}]))
     if (drivers.get("fx") or {}).get("crore") is None:
         out.append(_stmt("fx_unknown", "info", "Dollar operations: no recent BB auction on record",
-                         f"No BB FX auction in our data for the last {WEEK_DAYS} days (latest recorded: {fx_last_date or 'none'}). Press reports of dollar sales "
+                         f"No BB FX auction in our data for the last {WEEK_DAYS} days (latest recorded: {_day(fx_last_date) if fx_last_date else 'none'}). Press reports of dollar sales "
                          f"are listed below as news, not counted.", {}, [{"label": "FX intervention", "href": "/fx"}]))
     for e in (news.get("events") or [])[:4]:
-        out.append(_stmt(f"news_{e['id']}", "info", f"News: {e.get('summary', '')[:110]}",
+        out.append(_stmt(f"news_{e['id']}", "info", f"News: {e.get('summary', '')}",
                          "Reported in the press, read by an AI reader and checked by code. NOT Bangladesh Bank data and NOT in any figure above.",
                          {"amount_crore": e.get("amount_crore")}, [{"label": "Liquidity Watch events", "href": "/liquidity-watch"}]))
     if omo_as_of or auction_horizon:
         out.append(_stmt("coverage", "info", "What this view knows",
-                         f"BB's operations are known up to {omo_as_of or 'unknown'}; the auction calendar is published up to {auction_horizon or 'unknown'}. "
+                         f"BB's operations are known up to {_day(omo_as_of) if omo_as_of else 'unknown'}; the auction calendar is published up to "
+                         f"{_day(auction_horizon) if auction_horizon else 'unknown'}. "
                          f"Days beyond are marked unknown, never zero.", {}, []))
     order = {"alert": 0, "watch": 1, "info": 2}
     return sorted(out, key=lambda s: order[s["severity"]])

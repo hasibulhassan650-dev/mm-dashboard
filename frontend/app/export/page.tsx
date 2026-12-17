@@ -2,6 +2,7 @@ import { api, API_BASE } from "@/lib/api";
 import type { ExportCatalog } from "@/lib/api";
 import { Panel } from "@/components/terminal/ui";
 import RelatedLinks from "@/components/RelatedLinks";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -45,7 +46,7 @@ export default async function ExportPage({
   return (
     <>
       <Panel title="Export" span={12}
-             sub={`${cat.count} workbooks · every exportable dataset, with the dates it covers · as of ${cat.as_of}`}>
+             sub={`${cat.count} workbooks · every exportable dataset, with the dates it covers · as of ${fmtDate(cat.as_of)}`}>
         <form method="get" style={{ display: "flex", gap: 12, alignItems: "flex-end",
                                     flexWrap: "wrap", marginBottom: 4 }}>
           <label style={{ fontSize: 11, color: "var(--fg-mute)" }}>
@@ -93,7 +94,7 @@ export default async function ExportPage({
                 <span style={{ color: "var(--fg-mute)" }}>
                   Data available:{" "}
                   <b className="mono" style={{ color: "var(--fg)" }}>
-                    {c.earliest ?? "—"} → {c.latest ?? "—"}
+                    {fmtDate(c.earliest)} → {fmtDate(c.latest)}
                   </b>
                 </span>
                 <span style={{ color: "var(--fg-mute)" }}>

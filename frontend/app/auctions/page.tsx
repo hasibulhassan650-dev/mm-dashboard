@@ -12,6 +12,7 @@ import SourceLink from "@/components/SourceLink";
 import { fmtDate, todayDhaka } from "@/lib/format";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
+import { tenorLabel } from "@/lib/tenor";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -103,7 +104,7 @@ export default async function AuctionsPage({
       </div>
 
       <div className="grid12">
-        <Panel title="By Product" sub={`${from} → ${to} · BDT crore`} span={12} pad={false}>
+        <Panel title="By Product" sub={`${fmtDate(from)} → ${fmtDate(to)} · BDT crore`} span={12} pad={false}>
           <div className="table-wrap">
             <table className="dt">
               <thead><tr>
@@ -237,7 +238,7 @@ function AuctionRowView({ a }: { a: AuctionRow }) {
           : "—"}
       </td>
       <td>{LABEL[a.product] ?? a.product}</td>
-      <td className="mono">{a.tenor_label ?? "—"}</td>
+      <td className="mono">{a.tenor_label ? tenorLabel(a.tenor_label) : "—"}</td>
       <td className="r mono">{num(a.notified_crore)}</td>
       <td className="r mono">{num(a.bids_crore)}</td>
       <td className="r mono">{num(a.accepted_crore)}</td>

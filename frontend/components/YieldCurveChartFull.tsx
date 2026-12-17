@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ScatterChart, Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { YieldRow, SecondaryYieldRow } from "@/lib/api";
+import { tenorLabel, typeLabel } from "@/lib/tenor";
 
 const TYPE_COLOR: Record<string, string> = {
   T_BILL: "var(--s-teal)",
@@ -102,7 +103,7 @@ export default function YieldCurveChartFull({ primary, secondary }: Props) {
           {types.map(t => (
             <span key={t} className="flex items-center gap-1.5">
               <span style={{ background: TYPE_COLOR[t] ?? "var(--fg-mute)", width: 16, height: 2, display: "inline-block" }} />
-              <span style={{ color: TYPE_COLOR[t] ?? "var(--fg-mute)" }}>{t}</span>
+              <span style={{ color: TYPE_COLOR[t] ?? "var(--fg-mute)" }}>{typeLabel(t)}</span>
             </span>
           ))}
         </div>
@@ -114,7 +115,7 @@ export default function YieldCurveChartFull({ primary, secondary }: Props) {
         if (!pri.length && !sec.length) return null;
         const color = TYPE_COLOR[t] ?? "var(--fg-mute)";
 
-        const priData = pri.map(r => ({ x: r.tenor_years ?? 0, y: r.cutoff_yield_pct, label: r.tenor_label, series: `${t}_pri` }));
+        const priData = pri.map(r => ({ x: r.tenor_years ?? 0, y: r.cutoff_yield_pct, label: tenorLabel(r.tenor_label), series: `${t}_pri` }));
         const secData = sec.map(r => ({ x: r.remaining_years, y: r.market_yield_pct, label: r.security_name_norm ?? r.isin, series: `${t}_sec` }));
 
         const visibleData = [
@@ -132,7 +133,7 @@ export default function YieldCurveChartFull({ primary, secondary }: Props) {
 
         return (
           <div key={t} className="mb-4">
-            <div className="text-xs font-medium mb-1 ml-1" style={{ color }}>{t}</div>
+            <div className="text-xs font-medium mb-1 ml-1" style={{ color }}>{typeLabel(t)}</div>
             <ResponsiveContainer width="100%" height={180}>
               <ScatterChart margin={{ top: 4, right: 16, bottom: 8, left: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />

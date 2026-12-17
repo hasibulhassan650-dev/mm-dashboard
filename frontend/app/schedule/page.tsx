@@ -9,6 +9,7 @@ import HorizonControl from "@/components/HorizonControl";
 import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import ScheduleChart from "@/components/ScheduleChart";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -164,7 +165,7 @@ export default async function SchedulePage({
 
       <div className="grid12">
         <Panel title="By Product — Inflow, Outflow and Net Inflow"
-          sub={`${data.from} → ${data.to} · BDT crore · where each product leaves you long or short`}
+          sub={`${fmtDate(data.from)} → ${fmtDate(data.to)} · BDT crore · where each product leaves you long or short`}
           span={12} pad={false}>
           <div className="table-wrap">
             <table className="dt">
@@ -213,11 +214,13 @@ export default async function SchedulePage({
             Inflow is principal redemption plus coupon; outflow is auction settlement. A negative
             net inflow means you fund more than you receive in that product over this window. Net inflow is
             withheld wherever BB&rsquo;s auction calendar does not cover the whole window —
-            netting a real inflow against an absent outflow would read as a surplus.
+            netting a real inflow against an absent outflow would read as a surplus. Figures are rounded to
+            a whole crore one by one, so a column can differ from its total by 1 or 2; the Excel file has the
+            exact amounts.
           </p>
         </Panel>
 
-        <Panel title="Redemptions & Coupons by Product" sub={`${data.from} → ${data.to}`} span={12}>
+        <Panel title="Redemptions & Coupons by Product" sub={`${fmtDate(data.from)} → ${fmtDate(data.to)}`} span={12}>
           <ScheduleChart data={data} />
         </Panel>
 

@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { YieldRow } from "@/lib/api";
-import { byTenor as compareTenor } from "@/lib/tenor";
+import { byTenor as compareTenor, tenorLabel } from "@/lib/tenor";
+import { axisNum, fmtDate, fmtMonth } from "@/lib/format";
 
 const TENOR_COLORS: Record<string, string> = {
   "14D":     "var(--s-lime)",
@@ -67,7 +68,7 @@ export default function YieldTrendChart({ data }: { data: YieldRow[] }) {
               }`}
               style={selected.includes(t) ? { background: colorOf(t) } : {}}
             >
-              {t}
+              {tenorLabel(t)}
             </button>
           ))}
         </div>
@@ -89,18 +90,18 @@ export default function YieldTrendChart({ data }: { data: YieldRow[] }) {
         <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 4, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="date" tick={{ fill: "var(--fg-mute)", fontSize: 10 }}
-            tickFormatter={d => String(d).slice(2, 7)} interval="preserveStartEnd" />
+            tickFormatter={d => fmtMonth(String(d))} interval="preserveStartEnd" />
           <YAxis domain={["auto", "auto"]} tick={{ fill: "var(--fg-mute)", fontSize: 10 }}
-            tickFormatter={v => `${v}%`} width={42} />
+            tickFormatter={v => `${axisNum(v)}%`} width={42} />
           <Tooltip
             contentStyle={{ backgroundColor: "var(--tip-bg)", border: "1px solid var(--border)", borderRadius: 8 }}
-            labelStyle={{ color: "var(--fg)", fontSize: 11 }}
+            labelStyle={{ color: "var(--fg)", fontSize: 11 }} labelFormatter={d => fmtDate(String(d))}
             formatter={(v, name) => [`${Number(v).toFixed(4)}%`, String(name)]}
           />
           <Legend wrapperStyle={{ fontSize: 11, color: "var(--fg-mute)" }} />
           {selected.map(t => (
             <Line
-              key={t} type="monotone" dataKey={t}
+              key={t} type="monotone" dataKey={t} name={tenorLabel(t)}
               stroke={colorOf(t)} strokeWidth={2}
               dot={{ r: 4, fill: colorOf(t), stroke: "var(--panel)", strokeWidth: 1 }}
               connectNulls

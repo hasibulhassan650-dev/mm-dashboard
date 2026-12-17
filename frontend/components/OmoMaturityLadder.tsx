@@ -37,7 +37,7 @@ export default function OmoMaturityLadderPanel({ data }: { data: Ladder }) {
   return (
     <Panel
       title="OMO Ladder — Day by Day"
-      sub={`${data.from} → ${data.to} · BDT crore · what each product rolls off, what BB dealt, and the true net flow`}
+      sub={`${fmtDate(data.from)} → ${fmtDate(data.to)} · BDT crore · what each product rolls off, what BB dealt, and the true net flow`}
       span={12}
       pad={false}
       right={<a href={exportUrl.omoLadder({ from: data.from, to: data.to })}

@@ -132,7 +132,7 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------------- TICKER ---------------- */
 .ticker { display: flex; align-items: center; height: 38px; flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border); overflow: hidden; }
-.ticker-tag { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 14px; background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-weight: 700; letter-spacing: 1px; flex-shrink: 0; border-right: 1px solid var(--border); }
+.ticker-tag { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 14px; background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--panel); position: relative; z-index: 1; color: var(--accent); font-size: 10.5px; font-weight: 700; letter-spacing: 1px; flex-shrink: 0; border-right: 1px solid var(--border); }
 .ticker-tag .icn { color: var(--accent); }
 .ticker-track { display: flex; align-items: center; gap: 30px; white-space: nowrap; padding-left: 30px; animation: scroll linear infinite; will-change: transform; }
 @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }

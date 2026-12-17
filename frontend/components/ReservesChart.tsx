@@ -5,7 +5,7 @@ import {
   ResponsiveContainer, CartesianGrid,
 } from "recharts";
 import { MacroRow } from "@/lib/api";
-import { fmtMonth } from "@/lib/format";
+import { fmtMonth, axisNum } from "@/lib/format";
 
 const SERIES = [
   { key: "gross", label: "Gross reserves", color: "var(--s-sky)" },
@@ -62,7 +62,7 @@ export default function ReservesChart({ data }: { data: MacroRow[] }) {
         <ComposedChart data={chartData} margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey="month" tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `$${v}bn`} width={46} />
+          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `$${axisNum(v)}bn`} width={46} />
           <Tooltip content={<RTooltip />} />
           <Line type="monotone" dataKey="gross" name="Gross reserves" stroke="var(--s-sky)" strokeWidth={2.5}
             dot={{ r: 2.5, fill: "var(--s-sky)" }} connectNulls hide={hidden.has("gross")} />

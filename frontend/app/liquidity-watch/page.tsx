@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { safeHref } from "@/lib/safeHref";
+import { fmtDate, fmtDateTime, fmtMonth } from "@/lib/format";
 import { api } from "@/lib/api";
 import type { NewsEvent } from "@/lib/api";
 import { Panel } from "@/components/terminal/ui";
@@ -98,7 +99,7 @@ export default async function LiquidityWatchPage({
       <div className="kpi-strip" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))" }}>
         {kpi("Injected this month", fmt(t.month_inject_crore), "crore · events with a stated amount", "var(--pos)")}
         {kpi("Absorbed this month", fmt(t.month_absorb_crore), "crore", "var(--warn)")}
-        {kpi("Injected, FY to date", fmt(t.fy_inject_crore), `crore · since ${feed.fiscal_year_start}`, "var(--pos)")}
+        {kpi("Injected, FY to date", fmt(t.fy_inject_crore), `crore · since ${fmtDate(feed.fiscal_year_start)}`, "var(--pos)")}
         {kpi("Absorbed, FY to date", fmt(t.fy_absorb_crore), "crore", "var(--warn)")}
         {kpi("Events counted", String(t.events_counted),
              [t.events_without_amount ? `${t.events_without_amount} state no amount — never counted as 0` : "",
@@ -136,7 +137,7 @@ export default async function LiquidityWatchPage({
                 )}
                 {feed.events.map((e) => (
                   <tr key={e.id} style={e.redundant_with || !e.matters ? { opacity: 0.6 } : undefined}>
-                    <td className="mono">{e.when ?? "—"}</td>
+                    <td className="mono">{fmtDate(e.when)}</td>
                     <td>{KIND_LABEL[e.kind] ?? e.kind}
                       {e.is_cumulative && <div style={{ fontSize: 10, color: "var(--fg-mute)" }}>running total — not added</div>}
                       {e.nature === "FACILITY" && <div style={{ fontSize: 10, color: "var(--fg-mute)" }}>scheme size — capacity, not cash</div>}
@@ -194,7 +195,7 @@ export default async function LiquidityWatchPage({
                     <tr key={b.id}>
                       <td>{g.instrument}</td>
                       <td style={{ whiteSpace: "normal", maxWidth: 160, padding: "6px var(--pad)" }}>{b.bank ?? "—"}</td>
-                      <td className="mono">{b.when ?? "—"}</td>
+                      <td className="mono">{fmtDate(b.when)}</td>
                       <td style={{ whiteSpace: "normal", maxWidth: 480, padding: "6px var(--pad)", lineHeight: 1.5, fontStyle: "italic" }}>“{b.evidence_quote}”</td>
                       <td style={{ whiteSpace: "normal", padding: "6px var(--pad)" }}>
                         {b.sources.slice(0, 2).map((s, i) => (
@@ -220,7 +221,7 @@ export default async function LiquidityWatchPage({
                 <tbody>
                   {feed.unconfirmed!.map((e) => (
                     <tr key={e.id} style={{ opacity: 0.85 }}>
-                      <td className="mono">{e.when ?? "—"}</td>
+                      <td className="mono">{fmtDate(e.when)}</td>
                       <td>{KIND_LABEL[e.kind] ?? e.kind}<div style={{ fontSize: 10, color: "var(--warn)" }}>lead — unconfirmed</div></td>
                       <td className="r mono">{e.amount_crore == null ? <span style={{ color: "var(--fg-mute)" }}>not stated</span> : fmt(e.amount_crore)}</td>
                       <td style={{ whiteSpace: "normal", maxWidth: 150, padding: "6px var(--pad)" }}>{e.counterparty ?? "—"}</td>
@@ -252,7 +253,7 @@ export default async function LiquidityWatchPage({
                 )}
                 {[...feed.monthly].reverse().map((m) => (
                   <tr key={m.month}>
-                    <td className="mono">{m.month}</td>
+                    <td className="mono">{fmtMonth(m.month)}</td>
                     <td className="r mono" style={{ color: "var(--pos)" }}>{fmt(m.inject_crore)}</td>
                     <td className="r mono" style={{ color: "var(--warn)" }}>{fmt(m.absorb_crore)}</td>
                     <td className="r mono">{m.events}</td>
@@ -272,7 +273,7 @@ export default async function LiquidityWatchPage({
               Reader: {h.reader === "claude" ? "Claude (verified by code)" : h.reader === "llm"
                 ? "a free-tier language model (verified by the same code; the rule reader covers any call that fails)" : h.reader === "rules"
                 ? "free rule reader (verified by the same code; Claude reads more when a key is added)" : "none yet"}.{" "}
-              Last run: {lastIso ? lastIso.replace("T", " ").replace("Z", "") : "never"}{" "}(UTC). Bangladesh Bank&apos;s own
+              Last run: {lastIso ? fmtDateTime(lastIso) : "never"}. Bangladesh Bank&apos;s own
               releases are on the Press Releases page.
             </div>
             {(h.sources ?? []).length > 0 && (
@@ -286,7 +287,7 @@ export default async function LiquidityWatchPage({
                       {s.ok ? "●" : "○"} {s.source}
                     </span>
                     <span style={{ color: "var(--fg-mute)", textAlign: "right" }}>
-                      {s.ok ? `${s.items} items · newest ${(s.newest_item_utc ?? "").slice(0, 16).replace("T", " ") || "—"}`
+                      {s.ok ? `${s.items} items · newest ${s.newest_item_utc ? fmtDateTime(s.newest_item_utc.replace(" ", "T").slice(0, 19) + "Z") : "—"}`
                             : `${s.error ?? "not read"}${s.last_ok_utc ? ` · last read ${s.last_ok_utc.slice(0, 16)}` : " · never read"}`}
                       {s.machine ? ` · ${s.machine}` : ""}
                     </span>

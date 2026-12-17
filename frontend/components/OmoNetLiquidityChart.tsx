@@ -17,7 +17,7 @@ function NLTooltip({ active, payload, label }: TipProps) {
       <div style={{ color: v >= 0 ? "var(--s-amber)" : "var(--s-green)", fontFamily: "monospace" }}>
         net {v >= 0 ? "+" : ""}{fmtCrore(v)}
       </div>
-      <div style={{ color: "var(--fg-mute)" }}>{v >= 0 ? "BB injecting (tight)" : "BB absorbing (flush)"}</div>
+      <div style={{ color: "var(--fg-mute)" }}>{v >= 0 ? "banks owe BB on net" : "BB holds the banks' cash on net"}</div>
     </div>
   );
 }

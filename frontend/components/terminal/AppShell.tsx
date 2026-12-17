@@ -13,7 +13,8 @@ import CommandPalette from "./CommandPalette";
 function openCommand() { if (typeof window !== "undefined") window.dispatchEvent(new Event("bb:command")); }
 
 /** `rate`: a rise in this series is red (costlier funding), matching the rate pages; other series rise green. */
-export interface TickItem { sym: string; val: string; d: number; rate?: boolean }
+/** `d` is null when there is no earlier print to compare with: shown as "no prior", never as "no change". */
+export interface TickItem { sym: string; val: string; d: number | null; rate?: boolean }
 
 // ---------------- Sidebar ----------------
 function Sidebar({ active, collapsed, onToggle, onNav }: { active: string; collapsed: boolean; onToggle: () => void; onNav: () => void }) {
@@ -82,10 +83,12 @@ function Ticker({ items }: { items: TickItem[] }) {
       <div className="ticker-tag"><Icon name="dot" size={9} /> Auto-refreshed</div>
       <div className="ticker-track" style={{ animationDuration: tickerSpeed + "s" }}>
         {doubled.map((it, i) => (
-          <span className="tick" key={i}>
+          <span className="tick" key={i} aria-hidden={i >= items.length || undefined}>
             <span className="tick-sym">{it.sym}</span>
             <span className="tick-val">{it.val}</span>
-            {it.d !== 0 && <span className={"tick-d " + ((it.d > 0) !== !!it.rate ? "pos" : "neg")}>{it.d > 0 ? "▲" : "▼"} {Math.abs(it.d).toFixed(2)}</span>}
+            {it.d == null && <span className="tick-d" style={{ color: "var(--fg-mute)" }} title="no earlier print close enough to compare with">no prior</span>}
+            {it.d === 0 && <span className="tick-d" style={{ color: "var(--fg-mute)" }}>unch.</span>}
+            {!!it.d && <span className={"tick-d " + ((it.d > 0) !== !!it.rate ? "pos" : "neg")}>{it.d > 0 ? "▲" : "▼"} {Math.abs(it.d).toFixed(2)}</span>}
           </span>
         ))}
       </div>

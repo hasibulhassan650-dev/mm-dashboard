@@ -1,16 +1,15 @@
 import { api } from "@/lib/api";
 import NextAuction from "@/components/NextAuction";
 import { fmtDate, fmtMonth } from "@/lib/format";
-import { OMO_INSTRUMENTS, pivotOmo, omoNetSeries, omoCatsFromData, buildCurve, deskOverlay, tenorSeries, fxRateSeries } from "@/lib/terminal";
+import { omoLabel, pivotOmo, omoNetSeries, omoCatsFromData, buildCurve, deskOverlay, tenorSeries, fxRateSeries } from "@/lib/terminal";
 import OverviewView, { type OverviewData, type OmoAuctionRow, type SecAuctionRow } from "@/components/terminal/views/OverviewView";
 import type { Kpi } from "@/components/terminal/ui";
 import Freshness from "@/components/Freshness";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
+import { tenorTitle } from "@/lib/tenor";
 
 export const revalidate = 0;   // draws the desk's own marks, which must show the moment they are saved, from any device
-
-const INST_LABEL: Record<string, string> = Object.fromEntries(OMO_INSTRUMENTS.map((i) => [i.key, i.label]));
 
 function delta(series: number[]): number | null {
   return series.length >= 2 ? +(series[series.length - 1] - series[series.length - 2]).toFixed(2) : null;
@@ -83,9 +82,10 @@ export default async function Home() {
     : null;
 
   // ---- tables ----
-  const omoAuctions: OmoAuctionRow[] = txns.slice(0, 8).map((t) => ({
-    date: fmtDate(t.transaction_date), inst: INST_LABEL[t.instrument] || t.instrument,
-    tenor: t.tenor_label, accepted: Math.round(t.accepted_bdt_crore), rate: t.rate_pct, direction: t.direction,
+  // a tenor BB offered and took nothing in moved no money: it is in the OMO sheet, not in a list headed by its flow
+  const omoAuctions: OmoAuctionRow[] = txns.filter((t) => t.accepted_bdt_crore > 0).slice(0, 8).map((t) => ({
+    date: fmtDate(t.transaction_date), inst: omoLabel(t.instrument),
+    tenor: t.tenor_label, accepted: t.accepted_bdt_crore, rate: t.rate_pct, direction: t.direction,
   }));
   // /api/yields/curve carries no amounts, so the amounts come from the same auction in `history` (/api/yields). Reading
   // them off the curve left this panel permanently empty (audit A4-03, 09-Dec-2026).
@@ -93,10 +93,9 @@ export default async function Home() {
     .sort((a, b) => a.tenor_years - b.tenor_years)
     .map((c) => history.find((h) => h.tenor_label === c.tenor_label && h.auction_date === c.auction_date) ?? c)
     .filter((r) => (r.accepted_bdt_crore ?? 0) > 0)
-    .slice(0, 6)
-    .map((r) => ({
-      sec: `${r.tenor_label} ${r.security_type === "T_BILL" ? "T-Bill" : "T-Bond"}`,
-      accepted: Math.round(r.accepted_bdt_crore ?? 0),
+    .map((r) => ({   // every tenor on the curve: keeping the first six dropped 5Y to 20Y from this panel
+      sec: tenorTitle(r.tenor_label, r.security_type), date: fmtDate(r.auction_date),
+      accepted: r.accepted_bdt_crore ?? 0,   // BB's own figure: rounded to a crore and printed with two decimals it read "129.00"
       cutoff: r.cutoff_yield_pct,
       cover: r.offered_bdt_crore && r.accepted_bdt_crore ? +(r.offered_bdt_crore / r.accepted_bdt_crore).toFixed(2) : null,
     }));

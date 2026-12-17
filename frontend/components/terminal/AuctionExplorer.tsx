@@ -1,8 +1,9 @@
 "use client";
 import * as React from "react";
 import { api, type YieldRow } from "@/lib/api";
-import { fmtDate, todayDhaka } from "@/lib/format";
+import { fmtDate, fmtNum, todayDhaka } from "@/lib/format";
 import { bidToCover } from "@/lib/analytics";
+import { byTenor, tenorLabel, typeLabel } from "@/lib/tenor";
 import { Panel } from "@/components/terminal/ui";
 import YieldTrendChart from "@/components/YieldTrendChart";
 import DownloadButton from "@/components/DownloadButton";
@@ -37,7 +38,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
 
   // tenor options come from the FULL dataset, so filtering never hides options
   const tenors = React.useMemo(
-    () => ["All", ...Array.from(new Set(allRows.map((r) => r.tenor_label))).sort()],
+    () => ["All", ...Array.from(new Set(allRows.map((r) => r.tenor_label))).sort(byTenor)],
     [allRows],
   );
 
@@ -61,7 +62,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
   return (
     <Panel
       title="Auction Explorer"
-      sub={`full history ${min} → ${max} · ${bounds.count.toLocaleString("en-US")} prints · pick any window`}
+      sub={`full history ${fmtDate(min)} → ${fmtDate(max)} · ${bounds.count.toLocaleString("en-US")} prints · pick any window`}
       span={12}
       right={<DownloadButton data={rows} filename={`auctions_${from}_${to}`} />}
     >
@@ -79,7 +80,7 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
         <label style={{ fontSize: 12, color: "var(--fg-dim)", display: "flex", gap: 6, alignItems: "center" }}>
           Tenor
           <select value={tenor} onChange={(e) => setTenor(e.target.value)} style={inputStyle}>
-            {tenors.map((t) => <option key={t} value={t}>{t}</option>)}
+            {tenors.map((t) => <option key={t} value={t}>{tenorLabel(t)}</option>)}
           </select>
         </label>
         <div className="seg" style={{ marginLeft: "auto" }}>
@@ -107,11 +108,11 @@ export default function AuctionExplorer({ bounds }: { bounds: { min: string | nu
                 <tr key={i}>
                   <td>{fmtDate(r.auction_date)}</td>
                   <td className="mono" style={{ color: "var(--fg-mute)" }}>{r.issue_date ? fmtDate(r.issue_date) : "—"}</td>
-                  <td><span className="pill-inst">{r.security_type}</span></td>
-                  <td className="mono">{r.tenor_label}</td>
+                  <td><span className="pill-inst">{typeLabel(r.security_type)}</span></td>
+                  <td className="mono">{tenorLabel(r.tenor_label)}</td>
                   <td className="r mono">{r.cutoff_yield_pct.toFixed(4)}%</td>
-                  <td className="r mono">{r.offered_bdt_crore?.toFixed(0) ?? "—"}</td>
-                  <td className="r mono">{r.accepted_bdt_crore?.toFixed(0) ?? "—"}</td>
+                  <td className="r mono">{fmtNum(r.offered_bdt_crore, 2)}</td>
+                  <td className="r mono">{fmtNum(r.accepted_bdt_crore, 2)}</td>
                   <td className="r mono"><span className={bc == null ? "" : bc < 1.1 ? "neg" : "pos"}>{bc == null ? "—" : `${bc.toFixed(2)}×`}</span></td>
                 </tr>
               );

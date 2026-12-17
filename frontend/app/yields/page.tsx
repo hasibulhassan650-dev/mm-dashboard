@@ -19,6 +19,7 @@ import InfoTip from "@/components/InfoTip";
 import { DataWarning } from "@/components/DataWarning";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
+import { tenorLabel, typeLabel } from "@/lib/tenor";
 
 export const revalidate = 0;   // draws the desk's own marks, which must show the moment they are saved, from any device
 
@@ -61,12 +62,12 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
   // be the same tenor (this used to show the highest yield under the longest tenor's name).
   const kpi = (label: string, row: YieldRow | undefined, color: string) => {
     if (!row) return null;
-    const v = row.cutoff_yield_pct, tenorLabel = row.tenor_label;
+    const v = row.cutoff_yield_pct;
     return (
       <div className="kpi" key={label}>
         <div className="kpi-top"><span className="kpi-label">{label}</span></div>
         <div className="kpi-val"><span className="kpi-num" style={{ color }}>{v.toFixed(2)}</span><span className="kpi-unit">%</span></div>
-        <div className="kpi-sub">{tenorLabel}</div>
+        <div className="kpi-sub">{tenorLabel(row.tenor_label)}</div>
       </div>
     );
   };
@@ -95,7 +96,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
       {dormant.length > 0 && (
         <div style={{ margin: "var(--gap) 0", fontSize: 12, color: "var(--fg-mute)" }}>
           Not auctioning now, so not on the curve:{" "}
-          {dormant.map((r) => `${r.tenor_label} (last ${r.auction_date.slice(0, 10)}, ${r.cutoff_yield_pct.toFixed(2)}%)`).join(" · ")}.
+          {dormant.map((r) => `${tenorLabel(r.tenor_label)} (last ${fmtDate(r.auction_date)}, ${r.cutoff_yield_pct.toFixed(2)}%)`).join(" · ")}.
           They return automatically if BB auctions them again.
         </div>
       )}
@@ -113,14 +114,14 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
           <YieldCurveChartFull primary={primary} secondary={secondary} />
         </Panel>
 
-        <Panel title="Curve Slope — Term Spreads" sub={`2s10s & 10Y−91D (bps) · below 0 = inverted · ${win.from} to ${win.to}`} span={6}>
+        <Panel title="Curve Slope — Term Spreads" sub={`2s10s & 10Y−91D (bps) · below 0 = inverted · ${fmtDate(win.from)} to ${fmtDate(win.to)}`} span={6}>
           <CurveSlopeChart data={slope} />
         </Panel>
-        <Panel title="Bid-to-Cover by Tenor" sub={`amount bid ÷ accepted · auctions ${win.from} to ${win.to}`} span={6}>
+        <Panel title="Bid-to-Cover by Tenor" sub={`amount bid ÷ accepted · auctions ${fmtDate(win.from)} to ${fmtDate(win.to)}`} span={6}>
           <BidCoverChart rows={shown} />
         </Panel>
 
-        <Panel title="Yield Trend — Auction History" sub={`${shown.length} cut-off observations across ${new Set(shown.map((r) => r.tenor_label)).size} tenors · ${win.from} to ${win.to}`} span={12}>
+        <Panel title="Yield Trend — Auction History" sub={`${shown.length} cut-off observations across ${new Set(shown.map((r) => r.tenor_label)).size} tenors · ${fmtDate(win.from)} to ${fmtDate(win.to)}`} span={12}>
           <YieldTrendChart data={shown} />
         </Panel>
 
@@ -131,7 +132,7 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
               <tbody>
                 {secondary.map((r, i) => (
                   <tr key={i}>
-                    <td><span className="pill-inst">{r.security_type}</span></td>
+                    <td><span className="pill-inst">{typeLabel(r.security_type)}</span></td>
                     <td style={{ maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis" }}>{r.security_name_norm ?? r.isin}</td>
                     <td className="r mono">{r.remaining_years.toFixed(2)}</td>
                     <td className="r mono">{r.market_yield_pct.toFixed(4)}%</td>
@@ -149,8 +150,8 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
               <tbody>
                 {primary.map((r, i) => (
                   <tr key={i}>
-                    <td><span className="pill-inst">{r.security_type}</span></td>
-                    <td className="mono">{r.tenor_label}</td>
+                    <td><span className="pill-inst">{typeLabel(r.security_type)}</span></td>
+                    <td className="mono">{tenorLabel(r.tenor_label)}</td>
                     <td className="r mono">{r.cutoff_yield_pct.toFixed(4)}%</td>
                     <td className="r mono">{fmtNum(r.offered_bdt_crore, 2)}</td>
                     <td className="r mono">{fmtNum(r.accepted_bdt_crore, 2)}</td>
@@ -172,11 +173,11 @@ export default async function YieldsPage({ searchParams }: { searchParams: Promi
                   return (
                     <tr key={i}>
                       <td>{fmtDate(r.auction_date)}</td>
-                      <td><span className="pill-inst">{r.security_type}</span></td>
-                      <td className="mono">{r.tenor_label}</td>
+                      <td><span className="pill-inst">{typeLabel(r.security_type)}</span></td>
+                      <td className="mono">{tenorLabel(r.tenor_label)}</td>
                       <td className="r mono">{r.cutoff_yield_pct.toFixed(4)}%</td>
-                      <td className="r mono">{r.offered_bdt_crore?.toFixed(0) ?? "—"}</td>
-                      <td className="r mono">{r.accepted_bdt_crore?.toFixed(0) ?? "—"}</td>
+                      <td className="r mono">{fmtNum(r.offered_bdt_crore, 2)}</td>
+                      <td className="r mono">{fmtNum(r.accepted_bdt_crore, 2)}</td>
                       <td className="r mono"><span className={bc == null ? "" : bc < 1.1 ? "neg" : "pos"}>{bc == null ? "—" : `${bc.toFixed(2)}×`}</span></td>
                     </tr>
                   );

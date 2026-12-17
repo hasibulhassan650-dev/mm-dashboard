@@ -57,9 +57,9 @@ export default async function FxMarketPage({ searchParams }: { searchParams: Pro
           <div className="kpi-top">
             <span className="kpi-label">USD/BDT Spot WAR</span>
             {warDelta != null && (
-              <span className={"delta " + (warDelta <= 0 ? "pos" : "neg")}>
+              <span className={"delta " + (warDelta === 0 ? "" : warDelta < 0 ? "pos" : "neg")} title="change from the previous trading day, in taka per dollar">
                 <svg viewBox="0 0 12 12" width="9" height="9" style={{ transform: warDelta >= 0 ? "none" : "rotate(180deg)" }}><path d="M6 2 L10 8 L2 8 Z" fill="currentColor" /></svg>
-                {Math.abs(warDelta).toFixed(4)}
+                {Math.abs(warDelta).toFixed(4)} Tk
               </span>
             )}
           </div>

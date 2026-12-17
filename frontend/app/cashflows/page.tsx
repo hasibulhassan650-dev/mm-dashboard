@@ -99,7 +99,7 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
       )}
 
       <div className="grid12">
-        <Panel title="Cash Flow Timeline" sub={`${range.from} → ${range.to} · pick any window above`} span={12}>
+        <Panel title="Cash Flow Timeline" sub={`${fmtDate(range.from)} → ${fmtDate(range.to)} · pick any window above`} span={12}>
           <CashFlowChart data={rangeFlows} />
         </Panel>
         <Panel title="Upcoming Events" sub={`next 30 days · cumulative runs from ${upcoming[0] ? fmtDate(upcoming[0].flow_date) : "—"} · click a date to drill down`} span={12} pad={false}

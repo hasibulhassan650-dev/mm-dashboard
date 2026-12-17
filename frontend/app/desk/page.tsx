@@ -6,6 +6,8 @@ import DeskSetup from "@/components/DeskSetup";
 import DeskBuybackForm from "@/components/DeskBuybackForm";
 import RelatedLinks from "@/components/RelatedLinks";
 import Unavailable from "@/components/Unavailable";
+import { fmtDate } from "@/lib/format";
+import { tenorLabel } from "@/lib/tenor";
 
 export const revalidate = 0;   // a mark entered a second ago must show
 
@@ -97,8 +99,8 @@ export default async function DeskPage() {
                 )}
                 {marks.map((m) => (
                   <tr key={`${m.auction_date}-${m.tenor_label}`}>
-                    <td className="mono">{String(m.auction_date).slice(0, 10)}</td>
-                    <td className="mono">{m.tenor_label}</td>
+                    <td className="mono">{fmtDate(String(m.auction_date).slice(0, 10))}</td>
+                    <td className="mono">{tenorLabel(m.tenor_label)}</td>
                     <td className="r mono">{m.cutoff_yield_pct.toFixed(4)}%</td>
                     <td className="r mono">
                       {m.bb_cutoff_yield_pct == null
@@ -161,7 +163,7 @@ export default async function DeskPage() {
                 )}
                 {(data?.buybacks ?? []).map((b) => (
                   <tr key={`${b.isin}-${b.settlement_date}`}>
-                    <td className="mono">{String(b.settlement_date).slice(0, 10)}</td>
+                    <td className="mono">{fmtDate(String(b.settlement_date).slice(0, 10))}</td>
                     <td className="mono">{b.isin}</td>
                     <td className="r mono">{b.accepted_face_crore.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
                     <td className="r mono">{b.bb_accepted_face_crore == null ? "—"

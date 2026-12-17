@@ -52,6 +52,14 @@ def previous_working_day(day: datetime.date, closed=frozenset(), open_days=froze
     return d
 
 
+def next_working_day(day: datetime.date, closed=frozenset(), open_days=frozenset()) -> datetime.date:
+    """The first Bangladesh working day strictly after `day`, by the same calendar."""
+    d = day + datetime.timedelta(days=1)
+    while (d.weekday() in (4, 5) and d not in open_days) or d in closed:
+        d += datetime.timedelta(days=1)
+    return d
+
+
 def required_date(key: str, today: datetime.date, closed=frozenset(), open_days=frozenset()) -> datetime.date:
     """The newest data date a daily series must hold to count as current today."""
     lwd = previous_working_day(today, closed, open_days)

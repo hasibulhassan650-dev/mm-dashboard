@@ -4,7 +4,9 @@ import { Panel, DataTable, SegTabs, MetricList, DrillModal, type Col, type Drill
 import { LineChart, type LineSeries } from "@/components/terminal/charts";
 import { useTheme } from "@/components/terminal/ThemeProvider";
 import { tenorDrill } from "@/components/terminal/views/OverviewView";
-import type { DeskOverlay } from "@/lib/terminal";
+import { curveShape, type DeskOverlay } from "@/lib/terminal";
+import { tenorLabel } from "@/lib/tenor";
+import { fmtDate } from "@/lib/format";
 
 export interface YieldsData {
   tenors: string[];
@@ -38,12 +40,12 @@ export default function YieldsView({ d }: { d: YieldsData }) {
   const bpsCell = (v: number | null) => v == null ? <span style={{ color: "var(--fg-mute)" }}>—</span>
     : <span className={v > 0 ? "neg" : v < 0 ? "pos" : undefined}>{v > 0 ? "+" : ""}{Math.round(v * 100)}</span>;   // yield rise = red
   const cols: Col<Row>[] = [
-    { key: "tenor", label: "Tenor", mono: true },
+    { key: "tenor", label: "Tenor", mono: true, render: (r) => tenorLabel(r.tenor) },
     { key: "today", label: "Yield", align: "r", mono: true, render: (r) => r.today.toFixed(2) + "%" },
     { key: "w", label: "Δ 1W (bps)", align: "r", mono: true, render: (r) => bpsCell(r.w) },
     { key: "m", label: "Δ 1M (bps)", align: "r", mono: true, render: (r) => bpsCell(r.m) },
     ...(d.desk ? [{ key: "desk", label: "Desk (provisional)", align: "r" as const, mono: true,
-      render: (r: Row) => r.desk ? <span title={`desk mark for the ${r.desk.date} auction, not yet published by BB`}>{r.desk.yld.toFixed(2)}% <span className={r.desk.bps >= 0 ? "pos" : "neg"}>({r.desk.bps >= 0 ? "+" : ""}{Math.round(r.desk.bps)}bps)</span></span> : <span style={{ color: "var(--fg-mute)" }}>—</span> }] : []),
+      render: (r: Row) => r.desk ? <span title={`desk mark for the ${fmtDate(r.desk.date)} auction, not yet published by BB`}>{r.desk.yld.toFixed(2)}% <span className={r.desk.bps >= 0 ? "pos" : "neg"}>({r.desk.bps >= 0 ? "+" : ""}{Math.round(r.desk.bps)}bps)</span></span> : <span style={{ color: "var(--fg-mute)" }}>—</span> }] : []),
   ];
 
   const idx = (t: string) => d.tenors.indexOf(t);
@@ -52,19 +54,21 @@ export default function YieldsView({ d }: { d: YieldsData }) {
     return ia >= 0 && ib >= 0 ? Math.round((d.today[ia] - d.today[ib]) * 100) : null;
   };
   const long = d.today[d.today.length - 1], short = d.today[0];
+  const longT = d.tenors[d.tenors.length - 1], shortT = d.tenors[0];
+  const shape = curveShape(d.tenors, d.today);
   const metrics = [
     { k: "10Y – 91D spread", v: <span className="mono">{spread("10Y", "91D") ?? "—"} bps</span> },
     { k: "2Y – 91D spread", v: <span className="mono">{spread("2Y", "91D") ?? "—"} bps</span> },
-    { k: "Curve shape", v: <span className={long > short ? "pos" : "neg"}>{long > short ? "Upward" : "Inverted"}</span> },
-    { k: `Long end (${d.tenors[d.tenors.length - 1] ?? "—"})`, v: <span className="mono">{long != null ? long.toFixed(2) + "%" : "—"}</span> },
-    { k: `Short end (${d.tenors[0] ?? "—"})`, v: <span className="mono">{short != null ? short.toFixed(2) + "%" : "—"}</span> },
+    { k: "Curve shape", v: <span className={shape.tone || undefined}>{shape.text}</span> },
+    { k: `Long end (${longT ? tenorLabel(longT) : "—"})`, v: <span className="mono">{long != null ? long.toFixed(2) + "%" : "—"}</span> },
+    { k: `Short end (${shortT ? tenorLabel(shortT) : "—"})`, v: <span className="mono">{short != null ? short.toFixed(2) + "%" : "—"}</span> },
   ];
 
   return (
     <>
       <Panel title="Sovereign Yield Curve" sub={d.desk ? "BB cut-off yields · dashed green = with the desk's provisional marks (BB has not published those auctions yet)" : "cut-off yields · click a tenor for detail"} span={8}
         right={<SegTabs tabs={["vs 1W", "vs 1M"]} value={mode} onChange={setMode} />}>
-        <LineChart labels={d.tenors} series={series} height={360} showGrid={grid}
+        <LineChart labels={d.tenors.map(tenorLabel)} series={series} height={360} showGrid={grid}
           onPointClick={(i) => setDrill(tenorDrill(d.tenors, d.today, d.weekAgoRef, d.monthAgoRef, i))} />
       </Panel>
       <div className="stack4">

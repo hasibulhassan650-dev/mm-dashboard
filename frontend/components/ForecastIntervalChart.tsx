@@ -3,6 +3,7 @@ import * as React from "react";
 import { useSize, niceTicks } from "./terminal/charts";
 import { ForecastRow, ForecastModel } from "@/lib/api";
 import { fmtPct, fmtDate } from "@/lib/format";
+import { tenorLabel } from "@/lib/tenor";
 
 /**
  * Next-auction cutoff forecast per tenor, plotted as CHANGE FROM THE LAST PRINT
@@ -122,7 +123,7 @@ export default function ForecastIntervalChart({ rows }: { rows: ForecastRow[] })
         {tenors.map((t, i) => (
           <g key={t}>
             <text className="chart-axis" x={PAD.l - 12} y={PAD.t + i * ROW_H + ROW_H / 2 + 4}
-              textAnchor="end" style={{ fontSize: 11.5, fill: "var(--fg-dim)" }}>{t}</text>
+              textAnchor="end" style={{ fontSize: 11.5, fill: "var(--fg-dim)" }}>{tenorLabel(t)}</text>
             {i > 0 && <line x1={PAD.l} x2={w - PAD.r} y1={PAD.t + i * ROW_H} y2={PAD.t + i * ROW_H}
               stroke="var(--border-soft)" strokeWidth={1} />}
           </g>
@@ -153,7 +154,7 @@ export default function ForecastIntervalChart({ rows }: { rows: ForecastRow[] })
           boxShadow: "0 8px 24px rgba(0,0,0,.35)",
         }}>
           <div style={{ fontWeight: 600, marginBottom: 4 }}>
-            {hover.tenor} · {MODELS.find(m => m.key === hover.model)!.label}
+            {tenorLabel(hover.tenor)} · {MODELS.find(m => m.key === hover.model)!.label}
           </div>
           <TipRow k="Forecast change" v={`${hover.mid >= 0 ? "+" : ""}${hover.mid.toFixed(1)} bps`} />
           <TipRow k="Model band" v={`${hover.lo.toFixed(0)} to ${hover.hi > 0 ? "+" : ""}${hover.hi.toFixed(0)} bps`} />

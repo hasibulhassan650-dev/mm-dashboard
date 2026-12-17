@@ -6,6 +6,8 @@ import { Icon } from "./Icon";
 
 // ---------------- Delta chip ----------------
 export function Delta({ value, suffix = "", invert = false }: { value: number; suffix?: string; invert?: boolean }) {
+  const shown = value.toFixed(2);
+  if (Number(shown) === 0) return <span className="delta" style={{ color: "var(--fg-mute)" }}>unch.</span>;   // was a red "▲ +0.00"
   const up = value >= 0;
   const good = invert ? !up : up;
   return (
@@ -13,7 +15,7 @@ export function Delta({ value, suffix = "", invert = false }: { value: number; s
       <svg viewBox="0 0 12 12" width="9" height="9" style={{ transform: up ? "none" : "rotate(180deg)" }}>
         <path d="M6 2 L10 8 L2 8 Z" fill="currentColor" />
       </svg>
-      {up ? "+" : ""}{value.toFixed(2)}{suffix}
+      {up ? "+" : ""}{shown}{suffix}
     </span>
   );
 }

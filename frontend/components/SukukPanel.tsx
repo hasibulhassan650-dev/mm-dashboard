@@ -1,6 +1,8 @@
 import { Panel } from "@/components/terminal/ui";
 import { safeHref } from "@/lib/safeHref";
 import type { SukukBlock } from "@/lib/api";
+import { tenorLabel } from "@/lib/tenor";
+import { fmtDate } from "@/lib/format";
 
 /**
  * BD Govt Investment Sukuk, from BB's own outstanding table.
@@ -49,13 +51,13 @@ export default function SukukPanel({ data }: { data: SukukBlock | undefined }) {
               <tbody>
                 {announced.map((a) => (
                   <tr key={a.source_serial}>
-                    <td className="mono">{a.auction_date}</td>
+                    <td className="mono">{fmtDate(a.auction_date)}</td>
                     <td>{a.series_no ? `${a.series_no}${ordinal(a.series_no)} ` : ""}{a.name}</td>
                     <td className="r mono">{fmt(a.face_crore, 2)}</td>
                     <td className="r mono">{a.rate_pct.toFixed(2)}</td>
                     <td className="r mono">{fmt(a.rent_crore, 2)}</td>
-                    <td className="mono">{a.issue_date}</td>
-                    <td className="mono">{a.maturity_date}</td>
+                    <td className="mono">{fmtDate(a.issue_date)}</td>
+                    <td className="mono">{fmtDate(a.maturity_date)}</td>
                     <td style={{ color: a.status === "ANNOUNCED" ? "var(--warn)" : "var(--fg-dim)" }}>
                       {a.status === "ANNOUNCED" ? "auction ahead" : a.status === "HELD" ? "held · awaiting BB's listing" : "listed by BB"}</td>
                     <td>{a.source_url && <a href={safeHref(a.source_url)} target="_blank" rel="noreferrer"
@@ -85,10 +87,10 @@ export default function SukukPanel({ data }: { data: SukukBlock | undefined }) {
                 <tr key={i.isin}>
                   <td className="mono">{i.isin}</td>
                   <td style={{ whiteSpace: "normal", maxWidth: 320, padding: "6px var(--pad)" }}>{i.project}</td>
-                  <td className="mono">{i.tenor_label ?? "—"}</td>
+                  <td className="mono">{i.tenor_label ? tenorLabel(i.tenor_label) : "—"}</td>
                   <td>{i.contract ?? "—"}</td>
-                  <td className="mono">{i.issue_date}</td>
-                  <td className="mono">{i.maturity_date}</td>
+                  <td className="mono">{fmtDate(i.issue_date)}</td>
+                  <td className="mono">{fmtDate(i.maturity_date)}</td>
                   <td className="r mono">{i.profit_rate_pct == null ? "—" : i.profit_rate_pct.toFixed(2)}</td>
                   <td style={{ color: i.profit_derivable ? "var(--fg-dim)" : "var(--fg-mute)" }}>
                     {i.profit_frequency ?? "—"}</td>
@@ -112,7 +114,7 @@ export default function SukukPanel({ data }: { data: SukukBlock | undefined }) {
               )}
               {up.map((u, n) => (
                 <tr key={`${u.isin}-${u.date}-${u.kind}-${n}`}>
-                  <td className="mono">{u.date}</td>
+                  <td className="mono">{fmtDate(u.date)}</td>
                   <td style={{ color: u.kind === "PRINCIPAL" ? "var(--pos)" : "var(--fg-dim)" }}>
                     {u.kind === "PRINCIPAL" ? "principal" : "profit (derived)"}</td>
                   <td style={{ whiteSpace: "normal", maxWidth: 240, padding: "6px var(--pad)" }}>{u.project}</td>
@@ -134,7 +136,7 @@ export default function SukukPanel({ data }: { data: SukukBlock | undefined }) {
             <tbody>
               {docs.map((d) => (
                 <tr key={d.doc_key}>
-                  <td className="mono">{d.doc_date}</td>
+                  <td className="mono">{fmtDate(d.doc_date)}</td>
                   <td>{d.kind === "NOTICE" ? "notice" : "prospectus"}</td>
                   <td style={{ whiteSpace: "normal", maxWidth: 300, padding: "6px var(--pad)" }}>{d.title}</td>
                   <td><a href={safeHref(d.url)} target="_blank" rel="noreferrer"

@@ -4,6 +4,7 @@ import { SecondaryYieldRow, Security } from "@/lib/api";
 import { fmtNum, fmtPct } from "@/lib/format";
 import { Panel } from "@/components/terminal/ui";
 import DownloadButton from "@/components/DownloadButton";
+import { typeLabel } from "@/lib/tenor";
 
 interface Props { secondary: SecondaryYieldRow[]; securities: Security[]; repoDefault: number | null }
 interface Holding { isin: string; faceMn: number; costPx: number | null }
@@ -126,7 +127,7 @@ function IsinInput({ value, onChange, securities }: { value: string; onChange: (
               style={{ display: "flex", width: "100%", gap: 8, padding: "7px 10px", border: "none", textAlign: "left", cursor: "pointer", background: i === hi ? "var(--accent-soft)" : "transparent", color: i === hi ? "var(--accent)" : "var(--fg-dim)" }}>
               <span style={{ fontFamily: "var(--mono)", fontSize: 12 }}>{m.isin}</span>
               <span style={{ fontSize: 11.5, color: "var(--fg-mute)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.security_name_norm}</span>
-              <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--fg-mute)" }}>{m.security_type}</span>
+              <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--fg-mute)" }}>{typeLabel(m.security_type)}</span>
             </button>
           ))}
           <div style={{ padding: "5px 10px", fontSize: 10.5, color: "var(--fg-mute)", borderTop: "1px solid var(--border)" }}>↑↓ move · Tab/Enter fill</div>

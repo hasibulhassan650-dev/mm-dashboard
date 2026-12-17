@@ -55,7 +55,7 @@ export default async function ForecastPage({
             </Unavailable>
           : <Panel title="Known Liquidity Ladder" span={12}>
               <p style={{ margin: 0, fontSize: 13, color: "var(--fg-mute)" }}>
-                No dated flows are recorded for {from} → {to}, so no pressure reading is given. Pick another window above.
+                No dated flows are recorded for {fmtDate(from)} → {fmtDate(to)}, so no pressure reading is given. Pick another window above.
               </p>
             </Panel>}
       </>
@@ -198,7 +198,7 @@ export default async function ForecastPage({
                 border: `1px solid ${c}`, borderRadius: "var(--radius-sm)", padding: "8px 12px", fontSize: 12.5,
                 background: `color-mix(in oklab, ${c} 9%, transparent)`,
               }}>
-                <span style={{ fontWeight: 700, color: c }}>{a.tone === "warn" ? "▲" : "▼"}</span>
+                <span style={{ fontWeight: 700, color: c }}>●</span>
                 <span style={{ color: "var(--fg)" }}>{a.text}</span>
               </div>
             );

@@ -5,11 +5,12 @@ import { StackedArea, type StackCat } from "@/components/terminal/charts";
 import { omoDayDrill } from "@/components/terminal/views/OverviewView";
 import OmoNetLiquidityChart from "@/components/OmoNetLiquidityChart";
 import DownloadButton from "@/components/DownloadButton";
-import { OMO_INSTRUMENTS, OMO_ABSORPTION_KEYS } from "@/lib/terminal";
+import { OMO_INSTRUMENTS, OMO_ABSORPTION_KEYS, omoLabel } from "@/lib/terminal";
 import type { OmoOutstandingRow, OmoTxnRow } from "@/lib/api";
-import { todayDhaka, fmtNum } from "@/lib/format";
+import { fmtDate, todayDhaka, fmtNum } from "@/lib/format";
 
 const OMO_META = new Map(OMO_INSTRUMENTS.map((i) => [i.key, i]));
+const cr2 = (v: number) => +v.toFixed(2);   // crore as BB prints it, without binary noise from a sum
 const isAbsorb = (inst: string) => OMO_ABSORPTION_KEYS.has(inst);
 
 export interface OmoOpRow { date: string; inst: string; tenor: string; accepted: number; rate: number | null; rateRange?: string | null; direction: string; maturity: string }
@@ -68,16 +69,16 @@ export default function OmoView({ d }: { d: OmoData }) {
         const row: Record<string, number | string> = { date };
         let inj = 0, mop = 0;
         for (const i of instList) {
-          const v = Math.round(vals[i] || 0);
+          const v = cr2(vals[i] || 0);   // BB's figure, not a whole crore printed with ".00"
           row[i] = v;
           if (isAbsorb(i)) mop += v; else inj += v;
         }
         // liquidity support the govt/BB is providing: injection outstanding across
         // all inject facilities, vs SDF mop-up, and the net.
-        row["Injection (support)"] = inj;
-        row["Mop-up (SDF)"] = mop;
-        row["Net liquidity"] = inj - mop;
-        row["Total (gross)"] = inj + mop;
+        row["Injection (support)"] = cr2(inj);
+        row["Mop-up (SDF)"] = cr2(mop);
+        row["Net liquidity"] = cr2(inj - mop);
+        row["Total (gross)"] = cr2(inj + mop);
         return row;
       });
     return { instList, rows };
@@ -107,7 +108,7 @@ export default function OmoView({ d }: { d: OmoData }) {
         instrument: t.instrument,
         tenor: t.tenor_label,
         injected_on: t.transaction_date,
-        amount_cr: Math.round(t.accepted_bdt_crore),
+        amount_cr: cr2(t.accepted_bdt_crore),
         operation: t.direction,
         flow_at_maturity: t.direction === "INJECTION" ? "OUTFLOW — banks repay BB" : "INFLOW — cash returns",
       }))
@@ -124,7 +125,7 @@ export default function OmoView({ d }: { d: OmoData }) {
     }
     return [...m.values()]
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((e) => ({ ...e, net_drain_cr: e.outflow_cr - e.inflow_cr }));
+      .map((e) => ({ date: e.date, outflow_cr: cr2(e.outflow_cr), inflow_cr: cr2(e.inflow_cr), net_drain_cr: cr2(e.outflow_cr - e.inflow_cr) }));
   }, [ladder]);
 
   return (
@@ -152,7 +153,7 @@ export default function OmoView({ d }: { d: OmoData }) {
           <StackedArea data={d.omoSeries} cats={d.omoCats} active={active} height={320}
             onPointClick={(i) => d.omoSeries[i] && setDrill(omoDayDrill(d.omoSeries[i], d.omoCats))} />
         </Panel>
-        <Panel title="Net Liquidity Stance" sub="injection − absorption per day · >0 = BB adding liquidity (tight)" span={12}
+        <Panel title="Net Liquidity Stance" sub="outstanding injection − absorption · above 0 the banks owe BB on net; how tight the market is shows in the call rate, not here" span={12}
           right={d.stance ? <span className={"delta " + (d.stance.tone === "tight" ? "neg" : "pos")}>{d.stance.label}{d.latestNet != null ? ` · ${Math.round(d.latestNet).toLocaleString("en-US")} cr` : ""}</span> : null}>
           <OmoNetLiquidityChart rows={d.outstanding} />
         </Panel>
@@ -161,8 +162,8 @@ export default function OmoView({ d }: { d: OmoData }) {
             {legend.map((l) => (
               <div key={l.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--panel-2, transparent)", fontSize: 12 }}>
                 <span style={{ width: 9, height: 9, borderRadius: 2, background: l.color, flex: "0 0 auto" }} />
-                <span className="mono" style={{ fontWeight: 600 }}>{l.key}</span>
-                <span style={{ color: "var(--fg-mute)" }}>{l.full}</span>
+                <span style={{ fontWeight: 600 }}>{omoLabel(l.key)}</span>
+                {l.full !== omoLabel(l.key) && <span style={{ color: "var(--fg-mute)" }}>{l.full}</span>}
                 <span style={{ fontSize: 10.5, fontWeight: 600, color: l.role === "mop-up" ? "var(--neg)" : "var(--pos)" }}>
                   {l.role === "mop-up" ? "MOP-UP" : "INJECT"}
                 </span>
@@ -176,7 +177,7 @@ export default function OmoView({ d }: { d: OmoData }) {
             <table className="dt">
               <thead><tr>
                 <th>Date</th>
-                {outPivot.instList.map((i) => <th key={i} className="r" style={{ color: isAbsorb(i) ? "var(--neg)" : undefined }}>{i}</th>)}
+                {outPivot.instList.map((i) => <th key={i} className="r" style={{ color: isAbsorb(i) ? "var(--neg)" : undefined }}>{omoLabel(i)}</th>)}
                 <th className="r" style={{ color: "var(--pos)" }}>Injection</th>
                 <th className="r" style={{ color: "var(--neg)" }}>Mop-up (SDF)</th>
                 <th className="r">Net</th>
@@ -185,7 +186,7 @@ export default function OmoView({ d }: { d: OmoData }) {
               <tbody>
                 {outPivot.rows.map((row, ri) => (
                   <tr key={ri}>
-                    <td>{row.date}</td>
+                    <td>{fmtDate(String(row.date))}</td>
                     {outPivot.instList.map((i) => <td key={i} className="r mono">{Number(row[i]) ? fmtNum(Number(row[i]), 2) : ""}</td>)}
                     <td className="r mono pos">{fmtNum(Number(row["Injection (support)"]), 2)}</td>
                     <td className="r mono neg">{Number(row["Mop-up (SDF)"]) ? fmtNum(Number(row["Mop-up (SDF)"]), 2) : ""}</td>
@@ -213,7 +214,7 @@ export default function OmoView({ d }: { d: OmoData }) {
               <tbody>
                 {ladderByDate.map((r, i) => (
                   <tr key={i}>
-                    <td>{r.date}</td>
+                    <td>{fmtDate(r.date)}</td>
                     <td className="r mono neg">{r.outflow_cr ? fmtNum(r.outflow_cr, 2) : ""}</td>
                     <td className="r mono pos">{r.inflow_cr ? fmtNum(r.inflow_cr, 2) : ""}</td>
                     <td className="r mono" style={{ fontWeight: 600, color: r.net_drain_cr > 0 ? "var(--warn)" : "var(--info)" }}>{fmtNum(r.net_drain_cr, 2)}</td>
@@ -235,10 +236,10 @@ export default function OmoView({ d }: { d: OmoData }) {
               <tbody>
                 {ladder.map((r, i) => (
                   <tr key={i}>
-                    <td>{r.maturity_date}</td>
-                    <td><span className="pill-inst">{r.instrument}</span></td>
+                    <td>{fmtDate(r.maturity_date)}</td>
+                    <td><span className="pill-inst">{omoLabel(r.instrument)}</span></td>
                     <td className="mono">{r.tenor}</td>
-                    <td>{r.injected_on}</td>
+                    <td>{fmtDate(r.injected_on)}</td>
                     <td className="r mono">{fmtNum(r.amount_cr, 2)}</td>
                     <td><span className={r.operation === "INJECTION" ? "pos" : "neg"}>{r.operation === "INJECTION" ? "Inject" : "Absorb"}</span></td>
                     <td style={{ color: r.operation === "INJECTION" ? "var(--warn)" : "var(--info)" }}>{r.flow_at_maturity}</td>

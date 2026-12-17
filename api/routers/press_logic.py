@@ -80,7 +80,7 @@ def headline_auction(rows) -> Dict:
     parts = []
     for r in sorted(rows, key=lambda r: (r["original_tenor_years"] is None,
                                          r["original_tenor_years"] or 0)):
-        tenor = r["original_tenor_label"] or r["tenor_label"]
+        tenor = (r["original_tenor_label"] or r["tenor_label"]).replace("_", " ")   # "3Y FRTB", not the code
         cut = "" if r["cutoff_yield_pct"] is None else f" cut-off {float(r['cutoff_yield_pct']):.4f}%"
         face = _cr(r["accepted_bdt_crore"])
         sale = ("sale value not published" if r["sale_value_bdt_crore"] is None

@@ -4,6 +4,7 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, ReferenceLine,
 } from "recharts";
+import { axisNum } from "@/lib/format";
 
 export interface SeriesDef { key: string; label: string; color: string; dashed?: boolean }
 
@@ -71,7 +72,7 @@ export default function SeriesLineChart({ data, xKey, series, unit = "", dp = 1,
         <LineChart data={data} margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" />
           <XAxis dataKey={xKey} tick={{ fill: "var(--fg-mute)", fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `${v}${unit}`} width={42} />
+          <YAxis tick={{ fill: "var(--fg-mute)", fontSize: 10 }} tickFormatter={v => `${axisNum(v)}${unit}`} width={42} />
           <Tooltip content={<SeriesTooltip unit={unit} dp={dp} />} />
           {zeroLine && <ReferenceLine y={0} stroke="var(--fg-mute)" strokeDasharray="4 2" />}
           {series.map(s => (

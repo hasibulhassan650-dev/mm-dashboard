@@ -17,6 +17,16 @@ export function byTenor(a: string, b: string): number {
   return (tenorYears(a) ?? 1e9) - (tenorYears(b) ?? 1e9) || a.localeCompare(b);
 }
 
+/** The name a reader sees: "3Y_FRTB" -> "3Y FRTB". The code itself stays the key in data, links and exports. */
+export function tenorLabel(label: string): string {
+  return label.replace(/_/g, " ");
+}
+
+/** "T_BILL" -> "T-Bill", "T_BOND" -> "T-Bond"; any other type is shown as BB's own word. */
+export function typeLabel(securityType: string): string {
+  return securityType === "T_BILL" ? "T-Bill" : securityType === "T_BOND" ? "T-Bond" : securityType.replace(/_/g, " ");
+}
+
 /** "14D" -> "14D T-Bill", "10Y" -> "10Y T-Bond", "3Y_FRTB" -> "3Y FRTB". */
 export function tenorTitle(label: string, securityType: string): string {
   const base = label.replace("_FRTB", "");

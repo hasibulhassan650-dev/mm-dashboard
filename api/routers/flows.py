@@ -175,11 +175,20 @@ def get_drilldown(date: str = Query(..., description="YYYY-MM-DD"),
         # them rather than replacing anything.
         from .liquidity_logic import day_detail
         extra = day_detail(session, date)
+        # Prev / Next step by BB's calendar, so they never land on a bank holiday (they used to skip Friday and Saturday only).
+        from .freshness_logic import load_calendar, next_working_day, previous_working_day
+        closed, open_days = load_calendar(session)
+        holiday = session.execute(text("SELECT holiday_name FROM holiday_calendar WHERE calendar_date = :d"),
+                                  {"d": date}).scalar() if day in closed else None
 
         return {
             **extra,
             "cumulative": cumulative,
             "date": date,
+            "prev_workday": str(previous_working_day(day, closed, open_days)),
+            "next_workday": str(next_working_day(day, closed, open_days)),
+            "closed_reason": (holiday or "bank holiday") if day in closed
+                             else "weekend" if day.weekday() in (4, 5) and day not in open_days else None,
             "summary": {
                 "maturity_inflow_mill":  round(mat_total, 2),
                 "coupon_inflow_mill":    round(coup_total, 2),

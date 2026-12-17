@@ -4,7 +4,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import DateRangeControl from "@/components/DateRangeControl";
 import { resolveRange, inRange } from "@/lib/daterange";
-import { OMO_INSTRUMENTS, pivotOmo, omoCatsFromData } from "@/lib/terminal";
+import { omoLabel, pivotOmo, omoCatsFromData } from "@/lib/terminal";
 import { netLiquiditySeries } from "@/lib/analytics";
 import Freshness from "@/components/Freshness";
 import OmoView, { type OmoOpRow } from "@/components/terminal/views/OmoView";
@@ -16,7 +16,6 @@ import { tracker } from "@/lib/safe";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
-const INST_LABEL: Record<string, string> = Object.fromEntries(OMO_INSTRUMENTS.map((i) => [i.key, i.label]));
 
 export default async function OmoPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const sp = await searchParams;
@@ -48,9 +47,9 @@ export default async function OmoPage({ searchParams }: { searchParams: Promise<
     .slice(0, 40)
     .map((t) => ({
       date: fmtDate(t.transaction_date),
-      inst: INST_LABEL[t.instrument] || t.instrument,
+      inst: omoLabel(t.instrument),
       tenor: t.tenor_label,
-      accepted: Math.round(t.accepted_bdt_crore),
+      accepted: t.accepted_bdt_crore,
       rate: t.rate_pct,
       rateRange: t.rate_range,
       maturity: fmtDate(t.maturity_date),
@@ -60,8 +59,8 @@ export default async function OmoPage({ searchParams }: { searchParams: Promise<
   // stance/latest reflect the CURRENT position (full data), not the chart window
   const latestNet = netLiquiditySeries(outAll).at(-1)?.net ?? null;
   const stance = latestNet == null ? null
-    : latestNet > 0 ? { label: "Tight — net-injecting", tone: "tight" as const }
-    : { label: "Flush — net-absorbing", tone: "flush" as const };
+    : latestNet > 0 ? { label: "BB is a net lender to the banks", tone: "tight" as const }
+    : { label: "BB is a net taker of the banks' cash", tone: "flush" as const };
 
   return (
     <>
@@ -75,7 +74,7 @@ export default async function OmoPage({ searchParams }: { searchParams: Promise<
         <span style={{ color: "var(--fg-mute)" }}>Daily sheet in your layout (Excel, paste-ready):</span>
         <a href={exportUrl.omoDailySheet()} className="seg-b" style={{ textDecoration: "none" }}>Latest day</a>
         <a href={exportUrl.omoDailySheet({ from: range.from, to: range.to })} className="seg-b" style={{ textDecoration: "none" }}>
-          {range.from} → {range.to}
+          {fmtDate(range.from)} → {fmtDate(range.to)}
         </a>
       </div>
 

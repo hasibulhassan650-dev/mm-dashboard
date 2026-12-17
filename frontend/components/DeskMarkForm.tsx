@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { todayDhaka } from "@/lib/format";
+import { tenorLabel } from "@/lib/tenor";
 
 /**
  * The desk's cut-off, typed in on auction day.
@@ -94,7 +95,7 @@ export default function DeskMarkForm({ tenors, configured }:
           <select id="d-tenor" style={field} value={tenor}
                   onChange={(e) => setTenor(e.target.value)}>
             {(tenors.length ? tenors : ["91D", "182D", "364D"]).map((t) =>
-              <option key={t} value={t}>{t}</option>)}
+              <option key={t} value={t}>{tenorLabel(t)}</option>)}
           </select>
         </div>
       </div>

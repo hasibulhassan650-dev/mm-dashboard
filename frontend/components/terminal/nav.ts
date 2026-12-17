@@ -40,7 +40,14 @@ export const NAV: NavItem[] = [
   { href: "/glossary",    label: "Glossary",        icon: "book" },
 ];
 
+// Pages that are not in the menu: the heading they carry, and the menu entry they belong to.
+const OFF_MENU: Record<string, NavItem> = {
+  "/drilldown": { href: "/cashflows", label: "Day Detail", icon: "flow" },
+  "/login": { href: "/login", label: "Sign in", icon: "doc" },
+};
+
+/** The heading and the highlighted menu entry for a path. An unknown one is not "Overview": that heading stood over the day
+ *  drilldown and over every 404. */
 export function navByPath(path: string): NavItem {
-  // exact match first, then longest prefix (so /drilldown etc. fall back sanely)
-  return NAV.find((n) => n.href === path) || NAV[0];
+  return NAV.find((n) => n.href === path) || OFF_MENU[path] || { href: path, label: "Page not found", icon: "doc" };
 }

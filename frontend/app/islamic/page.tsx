@@ -7,6 +7,8 @@ import IslamicFacilities from "@/components/IslamicFacilities";
 import SukukPanel from "@/components/SukukPanel";
 import Unavailable from "@/components/Unavailable";
 import { tracker } from "@/lib/safe";
+import { fmtDate } from "@/lib/format";
+import { tenorLabel } from "@/lib/tenor";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -45,13 +47,13 @@ export default async function IslamicPage() {
             <div className="kpi-val">
               <span className="kpi-num">{t.latest_epr_pct == null ? "—" : `${t.latest_epr_pct.toFixed(2)}%`}</span>
             </div>
-            <div className="kpi-sub">{t.latest_date} · {t.auctions} auctions, {n2(t.accepted_crore)} cr accepted</div>
+            <div className="kpi-sub">{fmtDate(t.latest_date)} · {t.auctions} auctions, {n2(t.accepted_crore)} cr accepted</div>
           </div>
         ))}
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Auctions</span></div>
           <div className="kpi-val"><span className="kpi-num">{data.count}</span></div>
-          <div className="kpi-sub">last {data.weeks} weeks · latest {data.latest_auction}</div>
+          <div className="kpi-sub">last {data.weeks} weeks · latest {fmtDate(data.latest_auction)}</div>
         </div>
       </div>
 
@@ -79,8 +81,8 @@ export default async function IslamicPage() {
               <tbody>
                 {data.auctions.map((a) => (
                   <tr key={`${a.auction_date}-${a.tenor_label}`}>
-                    <td className="mono">{String(a.auction_date).slice(0, 10)}</td>
-                    <td className="mono">{a.tenor_label}</td>
+                    <td className="mono">{fmtDate(String(a.auction_date).slice(0, 10))}</td>
+                    <td className="mono">{tenorLabel(a.tenor_label)}</td>
                     <td className="r mono">
                       {a.bids_accepted}
                       {a.bids_offered !== a.bids_accepted && (

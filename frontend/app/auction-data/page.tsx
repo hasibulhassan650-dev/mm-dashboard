@@ -7,7 +7,7 @@ import Freshness from "@/components/Freshness";
 import RelatedLinks from "@/components/RelatedLinks";
 import SourceLink from "@/components/SourceLink";
 import Link from "next/link";
-import { todayDhaka } from "@/lib/format";
+import { todayDhaka, fmtDate } from "@/lib/format";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -73,7 +73,7 @@ export default async function AuctionDataPage({
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Auctions</span></div>
           <div className="kpi-val"><span className="kpi-num">{sheet.count.toLocaleString("en-US")}</span></div>
-          <div className="kpi-sub">{from} → {to}</div>
+          <div className="kpi-sub">{fmtDate(from)} → {fmtDate(to)}</div>
         </div>
         <div className="kpi">
           <div className="kpi-top"><span className="kpi-label">Re-issues</span></div>
@@ -197,9 +197,9 @@ function Row({ r }: { r: AuctionSheetRow }) {
           </span>
         )}
       </td>
-      <td className="mono">{r.issue_date ?? "—"}</td>
+      <td className="mono">{fmtDate(r.issue_date)}</td>
       <td className="mono">
-        {r.maturity_date ?? "—"}
+        {fmtDate(r.maturity_date)}
         {r.maturity_is_derived && (
           <span style={{ marginLeft: 5, fontSize: 9.5, color: "var(--fg-mute)" }}
                 title="Derived from issue date + tenor: this ISIN is not in the security master">

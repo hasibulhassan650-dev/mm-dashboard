@@ -1,6 +1,7 @@
 import { Panel } from "@/components/terminal/ui";
 import { OMO_INSTRUMENTS } from "@/lib/terminal";
 import type { OmoInjection } from "@/lib/api";
+import { fmtDate } from "@/lib/format";
 
 /**
  * How much is Bangladesh Bank injecting, facility by facility.
@@ -35,7 +36,7 @@ export default function OmoInjectionPanel({ data }: { data: OmoInjection | null 
   return (
     <Panel
       title="BB liquidity injection (OMO)"
-      sub={`as of ${data.as_of} — the last day BB published; later days are not yet known · BDT crore`}
+      sub={`as of ${fmtDate(data.as_of)} — the last day BB published; later days are not yet known · BDT crore`}
       span={12}
       pad={false}
     >
@@ -65,7 +66,7 @@ export default function OmoInjectionPanel({ data }: { data: OmoInjection | null 
                 <td className="r mono">{r.share_of_injected_pct == null ? "" : `${r.share_of_injected_pct.toFixed(1)}%`}</td>
                 <td className="r mono">{fmt(r.dealt_window_crore)}</td>
                 <td className="r mono">{r.wtd_rate_pct == null ? "—" : r.wtd_rate_pct.toFixed(2)}</td>
-                <td className="mono">{r.next_maturity ?? "—"}</td>
+                <td className="mono">{fmtDate(r.next_maturity)}</td>
                 <td className="r mono">{fmt(r.maturing_7d_crore)}</td>
                 <td className="r mono">{fmt(r.maturing_30d_crore)}</td>
               </tr>

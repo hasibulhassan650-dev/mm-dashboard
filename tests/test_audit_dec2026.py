@@ -127,18 +127,8 @@ def test_schedule_never_calls_two_opposite_signs_by_one_name():
 
 
 def _run_terminal(js: str):
-    import json, shutil, subprocess, pytest
-    node = shutil.which("node")
-    if not node or not (FRONT / "node_modules" / "typescript").exists():
-        pytest.skip("node + frontend/node_modules/typescript are needed to execute lib/terminal.ts")
-    src = (FRONT / "lib/terminal.ts").read_text(encoding="utf-8")
-    script = ("const ts = require('typescript');"
-              f"const out = ts.transpileModule({json.dumps(src)}, {{compilerOptions: {{module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}}}).outputText;"
-              "const m = {exports: {}}; new Function('module', 'exports', 'require', out)(m, m.exports, require); const T = m.exports;"
-              f"console.log(JSON.stringify({js}));")
-    r = subprocess.run([node, "-e", script], cwd=FRONT, capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout)
+    from tests.ts_run import run_ts
+    return run_ts("lib/terminal", js)
 
 
 def test_a_tenor_with_no_print_that_old_has_no_delta_not_zero():

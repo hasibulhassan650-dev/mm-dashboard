@@ -35,8 +35,8 @@ export const GLOSSARY: GlossaryEntry[] = [
     def: "Uncollateralised interbank lending, mostly overnight. The overnight call rate is the headline gauge of day-to-day banking-system liquidity.",
   },
   {
-    term: "Repo / CB_REPO", full: "Repurchase agreement", category: "Operations",
-    def: "BB lends cash to banks against securities for a set tenor (liquidity injection). CB_REPO is the central-bank repo line in the OMO data.",
+    term: "Repo", full: "Central Bank Repo (repurchase agreement)", category: "Operations",
+    def: "BB lends cash to banks against securities for a set tenor (liquidity injection). In the Excel downloads this line carries the code CB_REPO.",
   },
   {
     term: "SLF", full: "Standing Lending Facility", category: "Operations",
@@ -55,7 +55,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     def: "A liquidity-support repo in the OMO data, dealt at tenors from overnight to 180 days (in late 2026 mostly 1D and 7D). Injects liquidity.",
   },
   {
-    term: "CM_REPO", full: "Capital Market Repo", category: "Operations",
+    term: "CM Repo", full: "Capital Market Repo", category: "Operations",
     def: "A special repo line through which BB supplies liquidity to banks to support their capital-market (stock-market) exposures. Injects liquidity.",
   },
   {

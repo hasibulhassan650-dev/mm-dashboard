@@ -1,4 +1,4 @@
-import { tenorYears, byTenor as byTenorOrder } from "@/lib/tenor";
+import { tenorYears, tenorLabel, byTenor as byTenorOrder } from "@/lib/tenor";
 import { api, BacktestRow, ForecastRow, ForecastModel } from "@/lib/api";
 import RelatedLinks from "@/components/RelatedLinks";
 import { Panel } from "@/components/terminal/ui";
@@ -138,7 +138,7 @@ export default async function ResearchPage() {
   const lams = fc.metrics.filter(m => m.model === "curve" && m.curve_lambda != null)
     .sort((a, b) => byTenorOrder(a.tenor, b.tenor));
   const lamText = lams.length
-    ? lams.map(m => `${m.tenor} ${(m.curve_lambda as number).toFixed(2)}`).join(" · ")
+    ? lams.map(m => `${tenorLabel(m.tenor)} ${(m.curve_lambda as number).toFixed(2)}`).join(" · ")
     : "not available yet (it appears after the next weekly run)";
   const spreadStationary = spreadAdfP.filter(v => v < DIAG_ALPHA).length;
   const cointSignificant = cointP.filter(v => v < DIAG_ALPHA).length;
@@ -194,7 +194,7 @@ export default async function ResearchPage() {
             <span className="kpi-unit">bps typical miss</span>
           </div>
           <div className="kpi-sub">
-            {sharpest ? `${sharpest.row.tenor} · ${MODEL_LABEL[sharpest.model]} · recent period` : "no metrics yet"}
+            {sharpest ? `${tenorLabel(sharpest.row.tenor)} · ${MODEL_LABEL[sharpest.model]} · recent period` : "no metrics yet"}
           </div>
         </div>
         <div className="kpi">
@@ -245,7 +245,7 @@ export default async function ResearchPage() {
                   const strong = metric.dm_pvalue != null && metric.dm_pvalue < DM_ALPHA;
                   return (
                     <tr key={i}>
-                      <td style={{ fontWeight: 600 }}>{f.tenor}</td>
+                      <td style={{ fontWeight: 600 }}>{tenorLabel(f.tenor)}</td>
                       <td>
                         <span style={{ color: model === "naive" ? "var(--fg-mute)" : "var(--accent)", fontWeight: 500 }}>
                           {MODEL_LABEL[model]}
@@ -305,7 +305,7 @@ export default async function ResearchPage() {
               <tbody>
                 {board.tenors.map(r => (
                   <tr key={r.tenor}>
-                    <td style={{ fontWeight: 600 }}>{r.tenor}</td>
+                    <td style={{ fontWeight: 600 }}>{tenorLabel(r.tenor)}</td>
                     <td>{MODEL_LABEL[r.recommended_model] ?? r.recommended_model}</td>
                     <td className="r mono">{r.scored_auctions}</td>
                     {r.status === "ok" ? (
@@ -369,7 +369,7 @@ export default async function ResearchPage() {
                     const lakh = 100 * ((m.ev_pickup_bps ?? 0) / 10000) * yrs * 100;
                     return (
                       <tr key={tenor}>
-                        <td style={{ fontWeight: 600 }}>{tenor}</td>
+                        <td style={{ fontWeight: 600 }}>{tenorLabel(tenor)}</td>
                         <td style={{ color: "var(--accent)" }}>{MODEL_LABEL[model]}</td>
                         <td className="r mono">{m.ev_shade_bps?.toFixed(1) ?? DASH} bps</td>
                         <td className="r mono" style={{ color: "var(--fg-mute)" }}>{m.ev_bench_shade_bps?.toFixed(1) ?? DASH} bps</td>
@@ -450,7 +450,7 @@ export default async function ResearchPage() {
                       const gapProven = r.gap_lo != null && r.gap_lo > 0;
                       return (
                         <tr key={`${t}-${m}`}>
-                          <td style={{ fontWeight: 600, color: mi === 0 ? undefined : "transparent" }}>{t}</td>
+                          <td style={{ fontWeight: 600, color: mi === 0 ? undefined : "transparent" }}>{tenorLabel(t)}</td>
                           <td style={{ color: m === "naive" ? "var(--fg-mute)" : undefined }}>{MODEL_LABEL[m]}</td>
                           <td className="r mono" style={{ fontWeight: m === "naive" ? 400 : 600 }}>
                             {r.mae_first != null && r.mae_recent != null
@@ -503,7 +503,7 @@ export default async function ResearchPage() {
                     const flag = d.conclusion?.includes("SIGN WRONG") || d.conclusion?.includes("collinear");
                     return (
                       <tr key={i}>
-                        <td style={{ fontWeight: 600 }}>{d.tenor}</td>
+                        <td style={{ fontWeight: 600 }}>{tenorLabel(d.tenor)}</td>
                         <td className="mono" style={{ color: "var(--fg-mute)" }}>{d.test}</td>
                         <td className="mono">{d.subject}</td>
                         <td className="r mono">{d.statistic == null ? DASH : d.statistic.toFixed(3)}</td>
@@ -564,7 +564,7 @@ export default async function ResearchPage() {
                       {ecmRows.length === 0
                         ? "No tenor has enough scored ECM forecasts to publish ECM numbers"
                         : <>The ECM publishes scored forecasts on only {ecmRows.map((m, i) => (
-                            <span key={m.tenor}>{i ? "; " : ""}{m.tenor} (n = {m.n_obs}, {m.verdict ?? DASH})</span>
+                            <span key={m.tenor}>{i ? "; " : ""}{tenorLabel(m.tenor)} (n = {m.n_obs}, {m.verdict ?? DASH})</span>
                           ))}</>}
                       {" "}— a model with fewer than {spec.min_scored} scored forecasts, or whose fitted pull toward the
                       repo rate is not negative, is withheld. See its rows in the backtest table for its error against naive.</li>

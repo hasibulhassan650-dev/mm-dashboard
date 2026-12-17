@@ -5,7 +5,12 @@ import StatCard from "@/components/StatCard";
 import DownloadButton from "@/components/DownloadButton";
 import Link from "next/link";
 import SourceLink from "@/components/SourceLink";
-import { todayDhaka } from "@/lib/format";
+import { fmtDate, fmtNum, fmtPct, todayDhaka } from "@/lib/format";
+import { tenorLabel, typeLabel } from "@/lib/tenor";
+import { omoLabel } from "@/lib/terminal";
+
+/** BB states bond flows in million; this page speaks crore, like the ladder beside it (1 crore = 10 million). */
+const cr = (mill: number | null | undefined) => fmtNum(mill == null ? null : mill / 10, 2);
 
 export const revalidate = 0;   // lists the desk's provisional buybacks the moment they are saved
 
@@ -50,20 +55,22 @@ export default async function DrilldownPage({
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Link href={`/drilldown?date=${prevWorkday(date)}`}
+        <Link href={`/drilldown?date=${data.prev_workday ?? prevWorkday(date)}`}
           className="px-3 py-1.5 rounded b-panel2 hover-b-panel2 text-sm t-dim">◀ Prev</Link>
         <div>
-          <h1 className="text-xl font-semibold t-fg">Date Drilldown — {date}</h1>
-          <p className="text-sm t-dim">All cash flow events on this date</p>
+          <h1 className="text-xl font-semibold t-fg">Date Drilldown — {fmtDate(date)}</h1>
+          <p className="text-sm t-dim">
+            {data.closed_reason ? `Banks closed (${data.closed_reason}), so nothing settles on this date` : "All cash flow events on this date"}
+          </p>
         </div>
-        <Link href={`/drilldown?date=${nextWorkday(date)}`}
+        <Link href={`/drilldown?date=${data.next_workday ?? nextWorkday(date)}`}
           className="px-3 py-1.5 rounded b-panel2 hover-b-panel2 text-sm t-dim">Next ▶</Link>
         <Link href="/cashflows" className="ml-auto text-xs t-info hover:underline">← Back to Cash Flows</Link>
       </div>
 
       {asked && !validAsked && (
         <div role="alert" style={{ color: "var(--warn)", fontSize: 12.5, marginBottom: "var(--gap)" }}>
-          &ldquo;{asked.slice(0, 40)}&rdquo; is not a valid date (use YYYY-MM-DD), so today ({date}) is shown instead.
+          &ldquo;{asked.slice(0, 40)}&rdquo; is not a valid date (use YYYY-MM-DD), so today ({fmtDate(date)}) is shown instead.
         </div>
       )}
 
@@ -76,14 +83,14 @@ export default async function DrilldownPage({
       {liq && (
         <div className="rounded-xl border bd b-panel p-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-medium t-dim">Net Liquidity — {date} (BDT crore)</h2>
+            <h2 className="text-sm font-medium t-dim">Net Liquidity — {fmtDate(date)} (BDT crore)</h2>
             <span className="text-xs t-mute">
               {liq.omo_known ? "" : "no OMO data this far back · "}
               {liq.auction_known ? "" : "auction calendar not published this far out"}
             </span>
           </div>
           <div className="flex flex-wrap items-stretch gap-3 text-xs">
-            <Line label="OMO dealt — injected" hint="new repo / AR / IBLF struck today — cash out to banks"
+            <Line label="OMO dealt — injected" hint="new repo, Assured Repo or IBLF struck today — cash out to banks"
                   value={liq.omo_new_inflow_crore} tone="pos" known={liq.omo_complete} />
             <Line label="OMO dealt — absorbed" hint="new SDF taken today — banks park cash at BB"
                   value={-liq.omo_new_outflow_crore} tone="neg" known={liq.omo_complete} />
@@ -91,12 +98,12 @@ export default async function DrilldownPage({
                   value={liq.omo_inflow_crore} tone="pos" known={liq.omo_known} />
             <Line label="OMO maturing — repaid" hint="injection maturing — banks repay BB"
                   value={-liq.omo_outflow_crore} tone="neg" known={liq.omo_known} />
-            <Line label="OMO NET" value={liq.omo_net_crore} tone="auto" known={liq.omo_known} strong />
+            <Line label={liq.omo_complete ? "OMO NET" : "OMO MATURING, NET"} value={liq.omo_net_crore} tone="auto" known={liq.omo_known} strong />
             <Line label="Govt inflow" hint="coupons + principal + buyback + sukuk"
                   value={liq.govt_inflow_crore} tone="pos" known />
             <Line label="Auction outflow" hint="banks pay for new issuance"
                   value={-liq.auction_outflow_crore} tone="neg" known={liq.auction_known} />
-            <Line label="TOTAL NET" value={liq.total_net_crore} tone="auto"
+            <Line label={liq.omo_complete ? "TOTAL NET" : "KNOWN SO FAR, NET"} value={liq.total_net_crore} tone="auto"
                   known={liq.omo_known} strong big />
           </div>
           {liq.omo_known && !liq.omo_complete && (
@@ -120,9 +127,9 @@ export default async function DrilldownPage({
             <Link href="/cashflows" className="text-xs t-info hover:underline">Same ladder as Cash Flows →</Link>
           </div>
           <div className="flex flex-wrap items-stretch gap-3 text-xs">
-            <CumLine label={`Month to date · ${cum.mtd.from} → ${cum.mtd.to}`} b={cum.mtd} />
+            <CumLine label={`Month to date · ${fmtDate(cum.mtd.from)} → ${fmtDate(cum.mtd.to)}`} b={cum.mtd} />
             {cum.window && (
-              <CumLine label={`From ${cum.window.from} → ${cum.window.to}`} b={cum.window} />
+              <CumLine label={`From ${fmtDate(cum.window.from)} → ${fmtDate(cum.window.to)}`} b={cum.window} />
             )}
           </div>
           <form method="get" className="flex flex-wrap items-center gap-2 mt-3 text-xs t-dim">
@@ -136,22 +143,22 @@ export default async function DrilldownPage({
       )}
 
       <div className={`grid grid-cols-2 gap-4 ${(buybacks.length > 0) !== ((s.sukuk_inflow_mill ?? 0) > 0) ? "md:grid-cols-6" : (buybacks.length > 0 && (s.sukuk_inflow_mill ?? 0) > 0) ? "md:grid-cols-7" : "md:grid-cols-5"}`}>
-        <StatCard label="Maturity Inflow" value={`${s.maturity_inflow_mill.toLocaleString("en-US")}`} sub="BDT million" color="green" />
-        <StatCard label="Coupon Inflow"   value={`${s.coupon_inflow_mill.toLocaleString("en-US")}`}   sub="BDT million" color="green" />
+        <StatCard label="Maturity Inflow" value={cr(s.maturity_inflow_mill)} sub="BDT crore" color="green" />
+        <StatCard label="Coupon Inflow"   value={cr(s.coupon_inflow_mill)}   sub="BDT crore" color="green" />
         {buybacks.length > 0 && (
           <StatCard label="Buyback Inflow"
-            value={`${(s.buyback_inflow_mill ?? 0).toLocaleString("en-US")}`}
-            sub="early principal · BDT million" color="green" />
+            value={cr(s.buyback_inflow_mill)}
+            sub="early principal · BDT crore" color="green" />
         )}
         {(s.sukuk_inflow_mill ?? 0) > 0 && (
           <StatCard label="Sukuk Inflow"
-            value={`${(s.sukuk_inflow_mill ?? 0).toLocaleString("en-US")}`}
-            sub="BGIS principal + profit · BDT million" color="green" />
+            value={cr(s.sukuk_inflow_mill)}
+            sub="BGIS principal + profit · BDT crore" color="green" />
         )}
-        <StatCard label="Total Inflow"    value={`${s.total_inflow_mill.toLocaleString("en-US")}`}    sub="BDT million" color="blue" />
-        <StatCard label="Auction Outflow" value={`${s.auction_outflow_mill.toLocaleString("en-US")}`} sub="BDT million" color="red" />
-        <StatCard label="Net Borrowing"   value={`${s.net_borrowing_mill > 0 ? "▲" : "▼"} ${Math.abs(s.net_borrowing_mill).toLocaleString("en-US")}`}
-          sub={s.net_borrowing_mill > 0 ? "net borrower" : "net repayer"}
+        <StatCard label="Total Inflow"    value={cr(s.total_inflow_mill)}    sub="BDT crore" color="blue" />
+        <StatCard label="Auction Outflow" value={cr(s.auction_outflow_mill)} sub="BDT crore, cash paid" color="red" />
+        <StatCard label="Net Borrowing"   value={s.net_borrowing_mill === 0 ? "0.00" : `${s.net_borrowing_mill > 0 ? "▲" : "▼"} ${cr(Math.abs(s.net_borrowing_mill))}`}
+          sub={s.net_borrowing_mill > 0 ? "BDT crore · net borrower" : s.net_borrowing_mill < 0 ? "BDT crore · net repayer" : "BDT crore"}
           color={s.net_borrowing_mill > 0 ? "amber" : "green"} />
       </div>
 
@@ -163,7 +170,7 @@ export default async function DrilldownPage({
           {newsEvents.map((e) => (
             <div key={e.id} className="text-xs t-dim" style={{ lineHeight: 1.8 }}>
               <b className="t-fg">{e.kind.replace(/_/g, " ").toLowerCase()}</b> · {e.direction.toLowerCase()} ·{" "}
-              {e.amount_crore == null ? "amount not stated" : <b className="mono">{e.amount_crore.toLocaleString("en-US")} cr</b>}
+              {e.amount_crore == null ? "amount not stated" : <b className="mono">{fmtNum(e.amount_crore, 2)} cr</b>}
               {e.status ? ` · ${e.status.toLowerCase()}` : ""} · {e.counterparty ?? "counterparty not stated"} — {e.summary}{" "}
               {e.sources[0] && <a href={safeHref(e.sources[0].url)} target="_blank" rel="noreferrer" className="t-info">source</a>}
             </div>
@@ -180,8 +187,8 @@ export default async function DrilldownPage({
           {deskBuybacks.map((b) => (
             <div key={b.isin} className="text-xs t-dim" style={{ lineHeight: 1.8 }}>
               <span className="mono t-fg">{b.isin}</span> · accepted face{" "}
-              <b className="mono">{b.accepted_face_crore.toLocaleString("en-US", { minimumFractionDigits: 2 })}</b> cr
-              {b.cash_paid_crore != null && <> · cash <b className="mono">{b.cash_paid_crore.toLocaleString("en-US")}</b> cr</>}
+              <b className="mono">{fmtNum(b.accepted_face_crore, 2)}</b> cr
+              {b.cash_paid_crore != null && <> · cash <b className="mono">{fmtNum(b.cash_paid_crore, 2)}</b> cr</>}
               {b.entered_by ? ` · entered by ${b.entered_by}` : ""}. BB has not published this buyback yet, so the
               ladder does not include it.
             </div>
@@ -213,16 +220,16 @@ export default async function DrilldownPage({
                   <td className="py-1 pr-2">{b.security_name_norm ?? "—"}</td>
                   <td className="py-1 pr-2 text-right mono">{b.bids_received_count ?? "—"}</td>
                   <td className="py-1 pr-2 text-right mono">
-                    {b.offered_face_crore?.toLocaleString("en-US") ?? "—"}
+                    {fmtNum(b.offered_face_crore, 2)}
                   </td>
                   <td className="py-1 pr-2 text-right mono">
-                    {b.accepted_face_crore?.toLocaleString("en-US") ?? "—"}
+                    {fmtNum(b.accepted_face_crore, 2)}
                   </td>
                   <td className="py-1 pr-2 text-right mono t-mute"
                       title="BB publishes no price for a buyback, so the ladder uses the face value. This bond traded at a premium, so the true cash was higher.">
-                    {b.cash_paid_crore?.toLocaleString("en-US") ?? "not published"}
+                    {b.cash_paid_crore != null ? fmtNum(b.cash_paid_crore, 2) : "not published"}
                   </td>
-                  <td className="py-1 mono">{b.auction_date ?? "—"}</td>
+                  <td className="py-1 mono">{fmtDate(b.auction_date)}</td>
                 </tr>
               ))}
             </tbody>
@@ -259,7 +266,7 @@ export default async function DrilldownPage({
                 <th className="pb-1 pr-2 text-left">Instrument</th>
                 <th className="pb-1 pr-2 text-left">Tenor</th>
                 <th className="pb-1 pr-2 text-right">Rate</th>
-                <th className="pb-1 pr-2 text-left">Other date</th>
+                <th className="pb-1 pr-2 text-left">Dealt / matures</th>
                 <th className="pb-1 pr-2 text-left">Effect today</th>
                 <th className="pb-1 text-right">Amount (cr)</th>
               </tr></thead>
@@ -267,17 +274,17 @@ export default async function DrilldownPage({
                 {omo.map((o, i) => (
                   <tr key={i} className="border-b bd">
                     <td className="py-1 pr-2 t-dim">{o.leg === "DEALT" ? "dealt" : "maturing"}</td>
-                    <td className="py-1 pr-2 t-fg">{o.instrument}</td>
+                    <td className="py-1 pr-2 t-fg">{omoLabel(o.instrument)}</td>
                     <td className="py-1 pr-2 t-dim">{o.tenor_label ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right t-dim">{o.rate_pct != null ? `${o.rate_pct}%` : "—"}</td>
-                    <td className="py-1 pr-2 t-mute font-mono">{o.transacted_from ?? "—"}</td>
+                    <td className="py-1 pr-2 text-right t-dim">{fmtPct(o.rate_pct)}</td>
+                    <td className="py-1 pr-2 t-mute">{o.transacted_from ? `${o.leg === "DEALT" ? "matures" : "dealt"} ${fmtDate(o.transacted_from)}` : "—"}</td>
                     <td className="py-1 pr-2">
                       <span className={`px-1 py-0.5 rounded text-xs ${o.liquidity_effect === "INFLOW" ? "b-pos-soft t-pos" : "b-warn-soft t-warn"}`}>
                         {o.liquidity_effect === "INFLOW" ? "injects" : "drains"}
                       </span>
-                      <span className="t-mute ml-1">({o.direction.toLowerCase()} maturing)</span>
+                      <span className="t-mute ml-1">({o.leg === "DEALT" ? "new " : ""}{o.direction.toLowerCase()}{o.leg === "DEALT" ? "" : " maturing"})</span>
                     </td>
-                    <td className="py-1 text-right t-fg font-mono">{o.crore.toLocaleString("en-US")}</td>
+                    <td className="py-1 text-right t-fg font-mono">{fmtNum(o.crore, 2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -298,14 +305,14 @@ export default async function DrilldownPage({
                 <thead><tr className="t-dim border-b bd">
                   <th className="pb-1 pr-2 text-left">ISIN</th>
                   <th className="pb-1 pr-2 text-left">Name</th>
-                  <th className="pb-1 text-right">Principal (mn)</th>
+                  <th className="pb-1 text-right">Principal (cr)</th>
                 </tr></thead>
                 <tbody>
                   {data.maturities.map((m, i) => (
                     <tr key={i} className="border-b bd">
                       <td className="py-1 pr-2 font-mono t-dim">{m.isin}</td>
                       <td className="py-1 pr-2 t-dim truncate max-w-[120px]">{m.security_name_norm ?? m.isin}</td>
-                      <td className="py-1 text-right t-fg font-mono">{(m.principal_bdt_mill ?? 0).toLocaleString("en-US")}</td>
+                      <td className="py-1 text-right t-fg font-mono">{cr(m.principal_bdt_mill)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -325,14 +332,14 @@ export default async function DrilldownPage({
                 <thead><tr className="t-dim border-b bd">
                   <th className="pb-1 pr-2 text-left">ISIN</th>
                   <th className="pb-1 pr-2 text-right">Rate</th>
-                  <th className="pb-1 text-right">Amount (mn)</th>
+                  <th className="pb-1 text-right">Amount (cr)</th>
                 </tr></thead>
                 <tbody>
                   {data.coupons.map((c, i) => (
                     <tr key={i} className="border-b bd">
                       <td className="py-1 pr-2 font-mono t-dim">{c.isin}</td>
-                      <td className="py-1 pr-2 text-right t-dim">{c.coupon_rate_used_pct}%</td>
-                      <td className="py-1 text-right t-fg font-mono">{(c.amount_bdt_mill ?? 0).toFixed(4)}</td>
+                      <td className="py-1 pr-2 text-right t-dim">{fmtPct(c.coupon_rate_used_pct, 4)}</td>
+                      <td className="py-1 text-right t-fg font-mono">{cr(c.amount_bdt_mill)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -352,20 +359,20 @@ export default async function DrilldownPage({
                 <thead><tr className="t-dim border-b bd">
                   <th className="pb-1 pr-2 text-left">Type</th>
                   <th className="pb-1 pr-2 text-left">Tenor</th>
-                  <th className="pb-1 pr-2 text-right">Accepted (mn)</th>
+                  <th className="pb-1 pr-2 text-right" title="Face value allotted, as BB prints it. The cash the banks pay is the Auction Outflow card above.">Accepted face (cr)</th>
                   <th className="pb-1 text-left">Status</th>
                 </tr></thead>
                 <tbody>
                   {data.auctions.map((a, i) => (
                     <tr key={i} className="border-b bd">
-                      <td className="py-1 pr-2 t-dim">{a.security_type}</td>
-                      <td className="py-1 pr-2 t-dim">{a.tenor_label}</td>
+                      <td className="py-1 pr-2 t-dim">{typeLabel(a.security_type)}</td>
+                      <td className="py-1 pr-2 t-dim">{tenorLabel(a.tenor_label)}</td>
                       <td className="py-1 pr-2 text-right t-fg font-mono">
-                        {a.accepted_amount_bdt_mill ? a.accepted_amount_bdt_mill.toLocaleString("en-US") : "PLANNED"}
+                        {a.accepted_amount_bdt_mill ? cr(a.accepted_amount_bdt_mill) : "not held yet"}
                       </td>
                       <td className="py-1">
                         <span className={`px-1 py-0.5 rounded text-xs ${a.outflow_status === "CONFIRMED" ? "b-pos-soft t-pos" : "b-warn-soft t-warn"}`}>
-                          {a.outflow_status}
+                          {a.outflow_status.toLowerCase()}
                         </span>
                       </td>
                     </tr>
@@ -383,7 +390,7 @@ export default async function DrilldownPage({
  *  a zero: a day outside a source's coverage has no figure, and 0 would be a
  *  claim that nothing happened. */
 function CumLine({ label, b }: { label: string; b: CumulativeBlock }) {
-  const fmt = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const fmt = (v: number) => fmtNum(v, 2);
   const cls = (v: number) => (v < 0 ? "t-warn" : "t-pos");
   return (
     <div className="rounded-lg px-3 py-2 b-panel2" style={{ minWidth: 260 }}>
@@ -399,9 +406,9 @@ function CumLine({ label, b }: { label: string; b: CumulativeBlock }) {
           <div className="font-mono t-mute" style={{ fontSize: 20, fontWeight: 700, marginTop: 2 }}
                title="Some days' OMO is not known yet — the total is withheld, not zero">—</div>
           <div className="t-warn" style={{ fontSize: 11, marginTop: 4, lineHeight: 1.5 }}>
-            OMO unknown for {b.omo_incomplete_days.length} day(s) (first: {b.omo_incomplete_days[0]}).
+            OMO unknown for {b.omo_incomplete_days.length} day(s) (first: {fmtDate(b.omo_incomplete_days[0])}).
             {b.complete_through && b.net_complete_through_crore != null && (
-              <> Complete through {b.complete_through}: <b className="font-mono">{fmt(b.net_complete_through_crore)}</b>.</>
+              <> Complete through {fmtDate(b.complete_through)}: <b className="font-mono">{fmt(b.net_complete_through_crore)}</b>.</>
             )}
             {" "}Excluding OMO: <b className="font-mono">{fmt(b.net_excl_omo_crore)}</b> (govt in less auctions).
           </div>
@@ -425,7 +432,7 @@ function Line({ label, hint, value, tone, known, strong, big }: {
       <div className={`font-mono ${known ? cls : "t-mute"}`}
            style={{ fontSize: big ? 20 : 15, fontWeight: strong ? 700 : 500, marginTop: 2 }}>
         {known
-          ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+          ? fmtNum(value, 2)
           : <span title="No data for this date — not zero">—</span>}
       </div>
       {hint && <div className="t-mute" style={{ fontSize: 10, maxWidth: 170, marginTop: 2 }}>{hint}</div>}
