@@ -61,7 +61,6 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
       {/* Dated, visible record of the settlement-dating correction. Kept on the
           page rather than only in git, because anyone reading a number here
           needs to know the basis changed on 2026-08-21. */}
-      <div style={{ marginBottom: "var(--gap)" }}>
       <Panel title="Data Integrity — Cash Is Dated by Settlement" span={12}>
         <div style={{ fontSize: 12.5, lineHeight: 1.75, color: "var(--fg-mute)", maxWidth: 980 }}>
           <p style={{ marginTop: 0 }}>
@@ -88,7 +87,6 @@ export default async function CashFlowsPage({ searchParams }: { searchParams: Pr
           </p>
         </div>
       </Panel>
-      </div>
 
       {todayRow && (
         <div className="kpi-strip cols4">

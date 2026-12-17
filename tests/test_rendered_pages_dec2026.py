@@ -12,6 +12,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FRONT = ROOT / "frontend"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 sys.path.append(str(ROOT / "api"))   # appended: api/db.py must not shadow the root db
 
 from sqlalchemy import create_engine
@@ -165,3 +166,48 @@ def test_a_day_past_bbs_auction_calendar_sets_no_extreme_and_no_total():
     assert "const usable = days.filter(d => isHistory ? d.omo_complete : horizon != null && d.date <= horizon);" in src
     for name in ("net7days", "biggestDrain", "biggestInject", "closingCum"):
         assert re.search(rf"const {name} = \[?\.*usable", src), name
+
+
+def test_every_integrity_check_has_a_name_a_reader_knows():
+    # The Guardian's Check column and the "on record" banner printed 'omo-ledger', 'fx-news', 'calendar-list'.
+    from ts_run import run_ts
+    used = set(re.findall(r'\badd\("([a-z-]+)"', (ROOT / "validate.py").read_text(encoding="utf-8")))
+    assert len(used) > 30
+    names = run_ts("lib/checks", f"{sorted(used)}.map((c) => [c, T.checkLabel(c)])")
+    assert not [c for c, n in names if c == n]
+
+
+def test_a_guardian_message_is_whole_dated_and_cites_its_source_as_a_link():
+    # 'fx-news: the press reports BB selling $89m on 2026-12-10 (https://www.thedailystar.net/business/news/bb-sells-...' ran off the
+    # right edge of the table: the check's name twice, a raw date, an address, and the sentence's end out of sight.
+    from ts_run import run_ts
+    m = "fx-news: the press reports BB selling $89m on 2026-12-10 (https://x.net/2026-12-10/a); BB's page last lists 2026-12-03"
+    assert run_ts("lib/checks", f"T.checkParts({m!r})") == [
+        {"text": "the press reports BB selling $89m on 10 Dec 26 ("}, {"text": "source", "href": "https://x.net/2026-12-10/a"},
+        {"text": "); BB's page last lists 03 Dec 26"}]
+    page = _src("app/guardian/page.tsx")
+    assert ">{o.message}<" not in page and ".slice(0, 110)" not in page and page.count('className="txt"') == 4
+    assert re.search(r"\.dt td\.txt \{[^}]*white-space: normal", _src("app/globals.css"))
+    assert run_ts("lib/checks", '[T.sightings("cleared after 4d (1 sighting(s))"), T.sightings("cleared (9 sighting(s))")]') == [
+        "cleared after 4d (1 sighting)", "cleared (9 sightings)"]
+
+
+def test_stacked_blocks_never_touch():
+    # Schedule's first panel touched the KPI row and OMO's three grids touched each other: each page had to remember a margin.
+    css = _src("app/globals.css")
+    assert re.search(r"\.content > \.panel, \.content > \.grid12, \.content > \.kpi-strip \{ margin-bottom: var\(--gap\)", css)
+
+
+def test_the_liquidity_gauge_keeps_its_end_labels_inside_the_panel():
+    # 'SDF 7.50' and 'SLF 11.00' were centred on the two ends of the bar, so half of each was cut off.
+    src = _src("components/LiquidityInsights.tsx")
+    shift = re.search(r"const shift = .*", src).group(0)
+    assert "? 0 :" in shift and "? -100 : -50" in shift and src.count("transform: shift(") == 2
+    assert 'need${flagged === 1 ? "s" : ""} attention' in src
+
+
+def test_schedule_does_not_send_the_reader_to_a_horizon_that_is_no_better():
+    # "Use the 1Y horizon ... where both sides cover the same window": BB publishes a few weeks of auctions, so 1Y had 1 of 12 months
+    # and showed the same notice, with the same advice.
+    src = _src("app/schedule/page.tsx")
+    assert "Use the <b>1Y</b> horizon" not in src and "nets the days up to {fmtDate(cut)}" in src

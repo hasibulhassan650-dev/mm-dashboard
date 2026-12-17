@@ -320,25 +320,17 @@ def test_on_record_banner_reads_as_sentences_not_raw_records():
     # A3-08 / A5-07: a hard 60-character slice printed 'bgiib: pr14381: BB lists this ...', 'omo-coverage: 1 day(s) the
     # market traded have no OMO operati', 'calendar-list: BB published its 2027 holiday list (https://w', under a claim
     # that each was 'explained or recorded with evidence' (false for two of three).
-    import json, re, shutil, subprocess, pytest
+    import json, re
+    sys.path.insert(0, str(ROOT / "tests"))
+    from ts_run import run_ts
     src = (FRONT / "components/DataWarning.tsx").read_text(encoding="utf-8")
     assert ".slice(0, 60)" not in src and "each explained or recorded with evidence" not in src
-    block = src[src.index("  const LABEL: Record<string, string>"):src.index("  const onRecordBanner")]
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("node is needed")
+    assert "{checkLine(n.message)}" in src
     msgs = ["bgiib: pr14381: BB lists this BGIIB result (held 2026-11-10) but its notice could not be read. More text.",
             "omo-coverage: 1 day(s) the market traded have no OMO operations on record and no recorded absence",
             "calendar-list: BB published its 2027 holiday list (https://www.bb.org.bd/x.pdf) on 29-Nov; it is not loaded yet"]
-    if not (FRONT / "node_modules" / "typescript").exists():
-        pytest.skip("frontend/node_modules/typescript is needed")
-    body = "const datesIn = (s) => s;" + block + f"console.log(JSON.stringify({json.dumps(msgs)}.map(readable)));"
-    js = ("const ts = require('typescript');"
-          f"eval(ts.transpileModule({json.dumps(body)}, {{compilerOptions: {{target: ts.ScriptTarget.ES2020}}}}).outputText);")
-    r = subprocess.run([node, "-e", js], cwd=FRONT, capture_output=True, text=True, timeout=30)
-    assert r.returncode == 0, r.stderr
-    out = json.loads(r.stdout)
-    assert out[0] == "BGIIB: BB lists this BGIIB result (held 2026-11-10) but its notice could not be read."
+    out = run_ts("lib/checks", f"{json.dumps(msgs)}.map(T.checkLine)")
+    assert out[0] == "BGIIB: BB lists this BGIIB result (held 10 Nov 26) but its notice could not be read."
     assert out[1].startswith("OMO: 1 day(s) the market traded have no OMO operations on record")
     assert "https" not in out[2] and out[2].startswith("Holiday calendar: BB published its 2027 holiday list")
     assert all(not re.search(r"\w…", o) or o.endswith("…") for o in out)
@@ -349,7 +341,7 @@ def test_the_calendar_waiting_line_does_not_deny_a_published_list():
     # its 2027 holiday list' (notice). Once the yearly-list circular is on record, the waiting line must say what is late:
     # our reading of it, not BB.
     src = (ROOT / "validate.py").read_text(encoding="utf-8")
-    block = src.split("holiday_calendar reaches only", 1)[0].rsplit("elif ahead < 45:", 1)[1]
+    block = src.split("holiday calendar reaches only", 1)[0].rsplit("elif ahead < 45:", 1)[1]
     assert "status = 'YEARLY_LIST'" in block and "read into our calendar yet" in block
 
 

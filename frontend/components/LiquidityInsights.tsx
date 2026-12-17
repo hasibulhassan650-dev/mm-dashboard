@@ -24,26 +24,23 @@ function CorridorBar({ regime }: { regime: Insights["regime"] }) {
   const c = regime.inputs.corridor, call = regime.inputs.call;
   if (!c || !call || c.slf == null || c.sdf == null || c.repo == null || c.slf <= c.sdf) return null;
   const pct = (v: number) => Math.max(0, Math.min(100, ((v - c.sdf!) / (c.slf! - c.sdf!)) * 100));
-  const mark = (v: number, label: string, color: string, top: boolean) => (
-    <div style={{ position: "absolute", left: `${pct(v)}%`, top: top ? -4 : 14, transform: "translateX(-50%)",
-                  fontSize: 10.5, color, whiteSpace: "nowrap", textAlign: "center" }}>
-      {top ? "" : label}
-    </div>
-  );
+  // Centred on its mark, except near an end: a label centred on the floor or the ceiling is cut by the panel's edge.
+  const shift = (v: number) => `translateX(${pct(v) < 12 ? 0 : pct(v) > 88 ? -100 : -50}%)`;
   return (
-    <div style={{ margin: "14px 6px 30px", position: "relative", height: 10 }} aria-label="policy corridor with the overnight call rate">
+    <div style={{ margin: "34px 6px 30px", position: "relative", height: 10 }} aria-label="policy corridor with the overnight call rate">
       <div style={{ position: "absolute", inset: 0, borderRadius: 5, background: "var(--panel-2, var(--border))",
                     border: "1px solid var(--border)" }} />
       {[[c.sdf, `SDF ${c.sdf.toFixed(2)}`], [c.repo, `repo ${c.repo.toFixed(2)}`], [c.slf, `SLF ${c.slf.toFixed(2)}`]].map(([v, l]) => (
         <div key={String(l)}>
           <div style={{ position: "absolute", left: `${pct(v as number)}%`, top: -2, bottom: -2, width: 2, background: "var(--fg-mute)" }} />
-          {mark(v as number, l as string, "var(--fg-mute)", false)}
+          <div style={{ position: "absolute", left: `${pct(v as number)}%`, top: 14, transform: shift(v as number),
+                        fontSize: 10.5, color: "var(--fg-mute)", whiteSpace: "nowrap" }}>{l}</div>
         </div>
       ))}
       <div title={`overnight call ${call.rate.toFixed(2)}%`} style={{
         position: "absolute", left: `${pct(call.rate)}%`, top: -5, width: 14, height: 14, borderRadius: 7, transform: "translateX(-50%)",
         background: REGIME_COLOR[regime.label], border: "2px solid var(--panel)" }} />
-      <div style={{ position: "absolute", left: `${pct(call.rate)}%`, top: -22, transform: "translateX(-50%)", fontSize: 11.5,
+      <div style={{ position: "absolute", left: `${pct(call.rate)}%`, top: -25, transform: shift(call.rate), fontSize: 11.5,
                     fontWeight: 700, color: REGIME_COLOR[regime.label], whiteSpace: "nowrap" }}>
         call {call.rate.toFixed(2)}%{call.provisional ? " (provisional)" : ""}
       </div>
@@ -61,6 +58,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
     </div>
   );
   const sec = d.securities;
+  const flagged = data.insights.filter((s) => s.severity !== "info").length;
   return (
     <>
       {data.brief && (
@@ -93,7 +91,7 @@ export default function LiquidityInsights({ data }: { data: Insights }) {
         </Panel>
 
         <Panel title="What to know" span={7}
-               sub={`${data.insights.filter((s) => s.severity !== "info").length} need attention · ranked`}>
+               sub={`${flagged} need${flagged === 1 ? "s" : ""} attention · ranked`}>
           <div style={{ maxHeight: 330, overflowY: "auto" }}>
             {data.insights.map((s) => (
               <div key={s.id} style={{ padding: "7px 0", borderBottom: "1px solid var(--border)" }}>

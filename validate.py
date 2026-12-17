@@ -1604,7 +1604,7 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                 why = (f"BB published its {cal_max.year + 1} list by circular on {str(circ[0][0])[:10]}; it has not been "
                        f"read into our calendar yet" if circ else
                        f"BB posts the next list in late December")
-                add("calendar", f"holiday_calendar reaches only {cal_max} ({ahead} days out) "
+                add("calendar", f"our holiday calendar reaches only {cal_max} ({ahead} days out) "
                                 f"— coupons and settlements beyond it assume weekends are the "
                                 f"only closures. {why}",
                     "waiting")
@@ -1812,7 +1812,7 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                 if _r["verdict"] == "MATCH":
                     continue
                 _w = (f"the press reports BB {_r['side']}ing ${_r['amount_usd_mn']:g}m on {_r['date']} "
-                      f"({_r['urls'][0]}); BB's FX auction page: {_r['note']}")
+                      f"({_r['urls'][0]}); {_r['note']}")
                 add("fx-news", _w, "waiting" if _r["verdict"] == "WAITING" else "notice")
         except Exception as _e:
             s.rollback()

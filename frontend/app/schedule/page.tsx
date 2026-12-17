@@ -158,9 +158,9 @@ export default async function SchedulePage({
             Net borrowing is not shown for this horizon. It is auction outflow minus inflow, and
             BB has published auctions for only {t.auction_months_published} of {t.months} months —
             netting full inflows against partial outflows would show a surplus that is an artefact
-            of the missing calendar, not a forecast. Use the <b>1Y</b> horizon, or{" "}
-            <Link href="/forecast" style={{ color: "var(--accent)" }}>Liquidity Forecast</Link>, for
-            a net figure where both sides cover the same window.
+            of the missing calendar, not a forecast. The{" "}
+            <Link href="/forecast" style={{ color: "var(--accent)" }}>Liquidity Forecast</Link>{" "}
+            nets the days up to {fmtDate(cut)}, where BB&apos;s auction calendar ends.
           </p>
         </Panel>
       )}

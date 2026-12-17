@@ -159,6 +159,10 @@ a { color: inherit; text-decoration: none; }
 .stack4 { grid-column: span 4; display: flex; }
 .stack4 .panel { flex: 1; }
 
+/* Blocks stacked on a page keep the grid's own distance: a lone Panel, or two grids in a row, touched each other unless the page remembered
+   to add a margin. Margins collapse, so a page that does add one is unchanged. */
+.content > .panel, .content > .grid12, .content > .kpi-strip { margin-bottom: var(--gap); }
+
 /* ---------------- KPI ---------------- */
 .kpi-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
 .kpi-strip.four { grid-template-columns: repeat(4, 1fr); margin-bottom: 0; grid-column: span 12; }
@@ -205,6 +209,8 @@ a { color: inherit; text-decoration: none; }
 .dt th { text-align: left; padding: 9px var(--pad); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--fg-mute); border-bottom: 1px solid var(--border); background: var(--panel-2); position: sticky; top: 0; }
 .dt th.r, .dt td.r { text-align: right; }
 .dt td { padding: 0 var(--pad); height: var(--row-h); border-bottom: 1px solid var(--border-soft); color: var(--fg-dim); white-space: nowrap; }
+/* A sentence in a table wraps; on one line it ran off the right edge and only its first words could be read. */
+.dt td.txt { white-space: normal; min-width: 240px; padding-top: 7px; padding-bottom: 7px; line-height: 1.5; }
 .dt td.mono { font-family: var(--mono); color: var(--fg); font-feature-settings: "tnum" 1; }
 .dt tbody tr:hover td { background: var(--panel-2); }
 .dt tbody tr:last-child td { border-bottom: none; }

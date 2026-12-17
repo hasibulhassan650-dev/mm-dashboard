@@ -2,6 +2,7 @@
 import * as React from "react";
 import { useStatus } from "@/lib/statusStore";
 import { parseTs, datesIn, fmtDate, fmtDateTime } from "@/lib/format";
+import { checkLabel, checkLine } from "@/lib/checks";
 
 /**
  * Two honest warnings about the data, both driven by /api/meta/status.
@@ -176,21 +177,6 @@ export function SourceChangeNotice() {
   const items = all.filter((n) => n.table === "source");
   const onRecord = all.filter((n) => n.table !== "source");
   const src = (m: string) => m.replace(/^source:\s*/, "").split(":")[0];
-  // A readable line, not the raw record: the step id becomes a dataset name, a press-release id and URLs are dropped
-  // (they stay in the hover text), and the text is cut at a word, never mid-word (was a hard 60-character slice that
-  // printed 'pr14381', 'omo-coverage', '...no OMO operati', audit A3-08).
-  const LABEL: Record<string, string> = { bgiib: "BGIIB", "omo-coverage": "OMO", "omo-ledger": "OMO ledger",
-    "calendar-list": "Holiday calendar", "news-source": "News feed", "news-watch": "News watch", "pc-silent": "Desk PC",
-    "auction-notice": "Auction notice", doctor: "Automatic repair", sukuk: "Sukuk", fxrates: "Exchange rates", fxmarket: "Interbank FX" };
-  const label = (m: string) => { const head = m.split(":")[0].trim(); return LABEL[head] ?? head; };
-  const readable = (m: string) => {
-    const rest = m.split(":").slice(1);
-    let body = rest.join(":").replace(/^\s*pr\d+:\s*/, "").replace(/\(?https?:\/\/\S+\)?/g, "").replace(/\s+/g, " ").trim();
-    body = body.split(/(?<=\.)\s/)[0];
-    if (body.length > 220) body = body.slice(0, body.lastIndexOf(" ", 220)) + "…";
-    body = body.replace(/^[a-z]+(_[a-z]+)+(?=:)/, (id) => id.replace(/_/g, " "));   // a feed's id: "dailystar_banking"
-    return datesIn(`${label(m)}: ${body}`);
-  };
   const onRecordBanner = onRecord.length > 0 && (
     // One line naming the subjects, opened for the detail: in full it filled the first screen of every page on a phone,
     // above the figures, and the rest was behind a hover that a phone does not have.
@@ -201,13 +187,13 @@ export function SourceChangeNotice() {
     }}>
       <summary style={{ cursor: "pointer" }}>
         <b style={{ fontWeight: 600 }}>On record, not a defect:</b>{" "}
-        {[...new Set(onRecord.map((n) => label(n.message)))].join(" · ")}
+        {[...new Set(onRecord.map((n) => checkLabel(n.table)))].join(" · ")}
         <span style={{ color: "var(--fg-mute)" }}> (known gaps; open for the detail)</span>
       </summary>
       <ul style={{ margin: "6px 0 2px", paddingLeft: 18, lineHeight: 1.6 }}>
         {onRecord.map((n, i) => (
           <li key={i} title={n.message}>
-            {readable(n.message)}
+            {checkLine(n.message)}
             {n.age_days != null && n.age_days > 0 &&
               <span style={{ color: "var(--fg-mute)" }}> ({n.age_days}d)</span>}
           </li>

@@ -4,6 +4,7 @@ import { Panel } from "@/components/terminal/ui";
 import RelatedLinks from "@/components/RelatedLinks";
 import DownloadButton from "@/components/DownloadButton";
 import Unavailable from "@/components/Unavailable";
+import { checkLabel, checkParts, sightings } from "@/lib/checks";
 
 export const revalidate = 0;   // rendered per request: never the previous visit's data (audit A1-01)
 
@@ -22,6 +23,13 @@ const total = (n: number | null | undefined, shown: number) => n ?? (shown >= 40
 function when(iso: string | null | undefined): string {
   if (!iso) return "—";
   return fmtDateTime(iso);
+}
+
+/** A check's message: wrapped, dated like the rest of the site, its sources as links. */
+function Message({ text }: { text: string }) {
+  return <>{checkParts(text).map((p, i) => p.href
+    ? <a key={i} href={p.href} target="_blank" rel="noreferrer" style={{ color: "var(--info)" }}>{p.text} ↗</a>
+    : <span key={i}>{p.text}</span>)}</>;
 }
 
 export default async function GuardianPage() {
@@ -71,8 +79,8 @@ export default async function GuardianPage() {
               <tbody>
                 {defects.map((o, i) => (
                   <tr key={i}>
-                    <td><span className="pill-inst">{o.table}</span></td>
-                    <td style={{ color: "var(--neg)" }}>{o.message}</td>
+                    <td><span className="pill-inst">{checkLabel(o.table)}</span></td>
+                    <td className="txt" style={{ color: "var(--neg)" }}><Message text={o.message} /></td>
                     <td className="r mono">{when(o.first_seen)}</td>
                     <td className="r mono">{ago(o.first_seen)}</td>
                     <td className="r mono">{o.occurrences}×</td>
@@ -101,8 +109,8 @@ export default async function GuardianPage() {
               <tbody>
                 {waiting.map((o, i) => (
                   <tr key={i}>
-                    <td><span className="pill-inst">{o.table}</span></td>
-                    <td style={{ color: "var(--fg-dim)" }}>{o.message}</td>
+                    <td><span className="pill-inst">{checkLabel(o.table)}</span></td>
+                    <td className="txt"><Message text={o.message} /></td>
                     <td className="r mono">{when(o.first_seen)}</td>
                     <td className="r mono" style={{ color: (o.age_hours ?? 0) > 24 * 7 ? "var(--warn)" : "var(--info)" }}>{ago(o.first_seen)}</td>
                     <td className="r mono">{o.occurrences}×</td>
@@ -126,10 +134,10 @@ export default async function GuardianPage() {
               <tbody>
                 {g.resolved.map((r, i) => (
                   <tr key={i}>
-                    <td><span className="pill-inst">{r.table}</span></td>
-                    <td style={{ color: "var(--fg-dim)" }}>{r.message?.slice(0, 110)}</td>
+                    <td><span className="pill-inst">{checkLabel(r.table)}</span></td>
+                    <td className="txt"><Message text={r.message ?? ""} /></td>
                     <td className="r mono">{since(r.resolved_at)}</td>
-                    <td className="mono" style={{ fontSize: 11, color: "var(--pos)" }}>{r.resolution}</td>
+                    <td className="mono" style={{ fontSize: 11, color: "var(--pos)" }}>{sightings(r.resolution ?? "")}</td>
                   </tr>
                 ))}
                 {g.resolved.length === 0 && (
@@ -150,8 +158,8 @@ export default async function GuardianPage() {
               <tbody>
                 {g.repairs.map((r, i) => (
                   <tr key={i}>
-                    <td className="mono" style={{ fontSize: 11 }}>{r.change_class}</td>
-                    <td style={{ color: "var(--fg-dim)", fontSize: 11.5 }}>{r.detail}</td>
+                    <td style={{ fontSize: 11 }}>{r.change_class.replace(/[_-]/g, " ")}</td>
+                    <td className="txt" style={{ fontSize: 11.5 }}><Message text={r.detail ?? ""} /></td>
                     <td className="r mono">{since(r.changed_utc)}</td>
                   </tr>
                 ))}
