@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Sparkline } from "./charts";
 import { Icon } from "./Icon";
+import { corridorScale } from "@/lib/analytics";
 
 // ---------------- Delta chip ----------------
 export function Delta({ value, suffix = "", invert = false }: { value: number; suffix?: string; invert?: boolean }) {
@@ -148,8 +149,7 @@ export function MetricList({ items }: { items: { k: React.ReactNode; v: React.Re
 /** `war` is null when call money is missing: the marker is then skipped, never plotted at some default. */
 export interface CorridorData { sdf: number; repo: number; slf: number; war: number | null }
 export function CorridorViz({ c }: { c: CorridorData }) {
-  const lo = 8.0, hi = 12.0;
-  const pct = (v: number) => Math.max(0, Math.min(100, ((hi - v) / (hi - lo)) * 100));
+  const pct = corridorScale([c.sdf, c.repo, c.slf, ...(c.war != null ? [c.war] : [])]);
   const rows = [
     { k: "SLF", label: "Standing Lending (ceiling)", v: c.slf, color: "var(--neg)" },
     { k: "REPO", label: "Policy Repo Rate", v: c.repo, color: "var(--accent)" },

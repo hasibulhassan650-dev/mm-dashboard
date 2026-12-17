@@ -20,6 +20,13 @@ export function bidCoverByTenor(rows: YieldRow[]): { tenor: string; ratio: numbe
     .sort((a, b) => a.years - b.years);
 }
 
+/** Where each rate stands on the policy-corridor drawing, as a percentage from the top. The scale is the rates' own span plus a
+ *  margin: a fixed 8-12% scale drew the 7.50% deposit floor at the 8.00% mark, and would misplace every rate BB moves outside it. */
+export function corridorScale(rates: number[]): (v: number) => number {
+  const lo = Math.min(...rates), hi = Math.max(...rates), pad = (hi - lo || 1) * 0.12;
+  return (v) => ((hi + pad - v) / (hi - lo + 2 * pad)) * 100;
+}
+
 /** Net liquidity = Σ injection outstanding − Σ absorption outstanding, per day.
  *  Positive = BB net-injecting (system short → tight). Negative = net-absorbing (flush). */
 export function netLiquiditySeries(rows: OmoOutstandingRow[]): { date: string; net: number }[] {

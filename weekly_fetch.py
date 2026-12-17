@@ -471,6 +471,7 @@ def _run():
     log.info("--- Step 7: Wage-earner remittance ---")
     _m = len(errors)
     try:
+        from engines.pipeline import apply_changes
         from fetchers.remittance import fetch_remittance
         from db import RemittanceMonthly
         import datetime as _dt
@@ -482,9 +483,7 @@ def _run():
             existing = session.query(RemittanceMonthly).filter_by(month=r["month"]).first()
             if existing:
                 # refresh the latest figures in case BB revised them
-                existing.remittance_usd_mn = r["remittance_usd_mn"]
-                existing.remittance_bdt_bn = r["remittance_bdt_bn"]
-                existing.ingested_utc = now_utc
+                apply_changes(existing, r, now_utc)
             else:
                 session.add(RemittanceMonthly(ingested_utc=now_utc, **r))
                 saved_rm += 1
@@ -501,6 +500,7 @@ def _run():
     log.info("--- Step 8: FX reserves ---")
     _m = len(errors)
     try:
+        from engines.pipeline import apply_changes
         from fetchers.reserves import fetch_reserves
         from db import ReservesMonthly
         import datetime as _dt
@@ -512,9 +512,7 @@ def _run():
             existing = session.query(ReservesMonthly).filter_by(month=r["month"]).first()
             if existing:
                 # refresh in case BB revised the figures
-                existing.gross_reserves_usd_mn = r["gross_reserves_usd_mn"]
-                existing.net_reserves_bpm6_usd_mn = r["net_reserves_bpm6_usd_mn"]
-                existing.ingested_utc = now_utc
+                apply_changes(existing, r, now_utc)
             else:
                 session.add(ReservesMonthly(ingested_utc=now_utc, **r))
                 saved_rs += 1
@@ -580,6 +578,7 @@ def _run():
     log.info("--- Step 10: Monetary & prices indicators ---")
     _m = len(errors)
     try:
+        from engines.pipeline import apply_changes
         from fetchers.monetary import fetch_monetary
         from db import MonetaryMonthly
         import datetime as _dt
@@ -593,10 +592,7 @@ def _run():
             present = {k: r[k] for k in _MO_FIELDS if r.get(k) is not None}
             existing = session.query(MonetaryMonthly).filter_by(month=r["month"]).first()
             if existing:
-                for k, v in present.items():
-                    setattr(existing, k, v)          # only overwrite fields we actually have
-                existing.source = "BB econdata"
-                existing.ingested_utc = now_utc
+                apply_changes(existing, {**present, "source": "BB econdata"}, now_utc)   # only the fields we actually have
             else:
                 session.add(MonetaryMonthly(month=r["month"], source="BB econdata",
                                             ingested_utc=now_utc, **present))

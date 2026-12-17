@@ -142,3 +142,29 @@ class TestUpdatedMeansNewData:
         assert upsert_primary_yield(s, row(offered_bdt_crore=7515.25)) is True
         s.commit()
         assert s.query(P).one().ingested_utc > first
+
+    def test_a_monthly_figure_is_stamped_when_bb_revises_it_and_only_then(self, s):
+        from db import ReservesMonthly
+        from engines.pipeline import apply_changes
+        then, now = datetime.datetime(2026, 12, 1), datetime.datetime(2026, 12, 17)
+        r = {"month": "2026-11", "gross_reserves_usd_mn": 34048.1, "net_reserves_bpm6_usd_mn": 29231.8}
+        s.add(ReservesMonthly(ingested_utc=then, **r))
+        s.commit()
+        got = s.query(ReservesMonthly).one()
+        assert apply_changes(got, r, now) is False and got.ingested_utc == then
+        assert apply_changes(got, {**r, "gross_reserves_usd_mn": 34050.0}, now) is True
+        assert got.gross_reserves_usd_mn == 34050.0 and got.ingested_utc == now
+
+    def test_no_writer_stamps_a_row_it_did_not_change(self):
+        src = open(os.path.join(_ROOT, "weekly_fetch.py"), encoding="utf-8").read()
+        assert "existing.ingested_utc = now_utc" not in src, "use engines.pipeline.apply_changes"
+
+
+class TestTheCorridorIsDrawnToScale:
+    def test_every_rate_stands_at_its_own_height(self):
+        """SDF at 7.50% was drawn at the bottom edge of a fixed 8-12% scale, so the call rate looked half a point nearer the floor."""
+        sys.path.insert(0, os.path.join(_ROOT, "tests"))
+        from ts_run import run_ts
+        sdf, war, repo, slf = run_ts("lib/analytics", "(() => { const p = T.corridorScale([7.5, 9.5, 11, 9.41]); return [7.5, 9.41, 9.5, 11].map(p); })()")
+        assert 0 < slf < repo < war < sdf < 100, "no rate is clamped to an edge"
+        assert (sdf - war) / (sdf - slf) == pytest.approx((9.41 - 7.5) / (11 - 7.5)), "distances are proportional to the rates"

@@ -649,6 +649,16 @@ def _same_value(a, b) -> bool:
     return a == b
 
 
+def apply_changes(existing, row: dict, now: datetime.datetime) -> bool:
+    """Give a stored row BB's newest figures and stamp it only if one of them is different (audit A1-06). True when it changed."""
+    changed = {k: v for k, v in row.items() if not _same_value(getattr(existing, k), v)}
+    for k, v in changed.items():
+        setattr(existing, k, v)
+    if changed:
+        existing.ingested_utc = now
+    return bool(changed)
+
+
 def upsert_primary_yield(session, row: dict) -> bool:
     """THE single supported way to write a yield row. Every writer must use it.
 

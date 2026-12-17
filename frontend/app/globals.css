@@ -220,7 +220,7 @@ a { color: inherit; text-decoration: none; }
 .corr-war { position: absolute; left: -6px; right: -6px; height: 2px; background: var(--fg); transform: translateY(-50%); }
 .corr-war::before { content: ""; position: absolute; left: -4px; top: 50%; width: 7px; height: 7px; background: var(--fg); border-radius: 50%; transform: translateY(-50%); }
 .corr-war-lab { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 9.5px; font-weight: 600; white-space: nowrap; color: var(--fg); text-align: right; }
-.corr-legend { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding-left: 28px; }
+.corr-legend { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding-left: 42px; }
 .corr-leg { display: flex; gap: 10px; align-items: flex-start; }
 .corr-sw { width: 10px; height: 10px; border-radius: 3px; margin-top: 3px; flex-shrink: 0; }
 .corr-leg-k { font-size: 12.5px; color: var(--fg); }
