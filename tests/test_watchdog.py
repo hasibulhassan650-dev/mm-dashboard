@@ -103,3 +103,20 @@ class TestTheWorkflows:
     def test_the_workflow_it_starts_exists_and_can_be_dispatched(self):
         wf = self._read(W.WORKFLOW)
         assert "workflow_dispatch" in wf
+
+
+class TestTheNewsIsReadWhoeverIsAwake:
+    """GitHub delivered News Watch's half-hourly cron 4 times in 2 days; with the PC off the press went unread for 14 h."""
+    NOW = datetime.datetime(2026, 12, 14, 4, 45)
+
+    def test_started_only_when_neither_the_pc_nor_github_has_read_it(self):
+        ago = lambda m: self.NOW - datetime.timedelta(minutes=m)
+        assert not W.news_due(ago(5), self.NOW), "the PC reads every 5 minutes: nothing to start"
+        assert W.news_due(ago(95), self.NOW)
+        assert W.news_due(None, self.NOW)
+
+    def test_a_reliably_started_job_does_the_asking(self):
+        wf = open(os.path.join(ROOT, ".github", "workflows", "hourly_refresh.yml"), encoding="utf-8").read()
+        assert "python watchdog.py news" in wf and "actions: write" in wf
+        news = open(os.path.join(ROOT, ".github", "workflows", W.NEWS_WORKFLOW), encoding="utf-8").read()
+        assert "workflow_dispatch:" in news

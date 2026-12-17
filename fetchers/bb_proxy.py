@@ -102,6 +102,38 @@ def pc_covered(now: Optional[datetime.datetime] = None) -> bool:
     return not failed and (now - last) <= datetime.timedelta(minutes=PC_COVERED_MINUTES)
 
 
+def stored_verdict(path: str = "integrity.json", now: Optional[datetime.datetime] = None) -> bool:
+    """Save the integrity verdict the last refresh stored, where the integrity gate looks for one. True when it did.
+
+    Why: an hour the PC covers skipped the gate with everything else, so a defect found by the PC opened no alert, and a
+    recovered one stayed open, until the next full refresh up to 7 h later (issue #77 said 'pc-silent' for hours after the
+    PC was back, 14-Dec-2026). Reading the verdict costs one small row; running validate.py again would cost ~4 MB."""
+    try:
+        import json
+        from sqlalchemy import text
+        from db import get_session
+        s = get_session()
+        try:
+            row = s.execute(text("SELECT run_utc, quality FROM pipeline_runs WHERE quality IS NOT NULL "
+                                 "ORDER BY run_utc DESC LIMIT 1")).first()
+        finally:
+            s.close()
+        if row is None:
+            return False
+        at = row[0] if hasattr(row[0], "year") else datetime.datetime.fromisoformat(str(row[0])[:19])
+        verdict = json.loads(row[1])
+        if not isinstance(verdict, dict) or verdict.get("ok") is None:      # the check itself crashed: nothing to act on
+            return False
+        if (now or datetime.datetime.utcnow()) - at > datetime.timedelta(minutes=PC_COVERED_MINUTES):
+            return False
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(verdict, f, indent=2, default=str)
+        return True
+    except Exception as exc:
+        print(f"bb_proxy: could not read the last refresh's verdict ({exc})", file=sys.stderr)
+        return False
+
+
 def forwarder_args(upstream: str, auth_file: str) -> list:
     """pproxy's command line for `upstream` (http://user:pass@host:port). The credentials go in `auth_file` (pproxy's
     '##<file>' form) so they never appear in the process list or a log."""
@@ -162,6 +194,8 @@ if __name__ == "__main__":
         # GitHub step output: skip=true when the PC already refreshed cleanly (hourly_refresh.yml)
         covered = pc_covered()
         print(f"skip={'true' if covered else 'false'}")
+        # ... and leave the PC's own verdict for the integrity gate, which then runs without reading the database again
+        print(f"verdict={'true' if covered and stored_verdict() else 'false'}")
         sys.exit(0)
     print("usage: python -m fetchers.bb_proxy start|covered")
     sys.exit(2)

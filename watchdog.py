@@ -58,6 +58,39 @@ def decide(age_min: Optional[float], bb_state: str, running: int,
     return {"dispatch": False, "why": f"last refresh {age_min:.0f} min ago, within {limit}"}
 
 
+NEWS_WORKFLOW = "news_watch.yml"
+NEWS_QUIET_MIN = 90             # the PC reads the news every 5 min; nobody for this long means the PC is off
+
+
+def news_due(last: Optional[datetime.datetime], now: datetime.datetime) -> bool:
+    """Has nobody (PC or GitHub) read the news for NEWS_QUIET_MIN? Never read at all counts as yes."""
+    return last is None or now - last > datetime.timedelta(minutes=NEWS_QUIET_MIN)
+
+
+def news_main() -> int:
+    from sqlalchemy import text
+    from db import get_session
+    s = get_session()
+    try:
+        last = s.execute(text("SELECT MAX(run_utc) FROM news_source_runs")).scalar()
+    finally:
+        s.close()
+    if isinstance(last, str):
+        last = datetime.datetime.fromisoformat(last[:19])
+    due = news_due(last, datetime.datetime.utcnow())
+    print(f"news last read {last} UTC: {'starting News Watch' if due else 'nothing to do'}")
+    return _start(NEWS_WORKFLOW) if due else 0
+
+
+def _start(workflow: str) -> int:
+    r = subprocess.run(["gh", "workflow", "run", workflow], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        print(f"dispatch failed: {(r.stderr or '').strip()[:200]}", file=sys.stderr)
+        return 1
+    print("dispatched", workflow)
+    return 0
+
+
 def _age_minutes() -> Optional[float]:
     try:
         with urllib.request.urlopen(f"{API}/api/meta/status?_cb=watchdog", timeout=25) as r:
@@ -106,14 +139,8 @@ def main() -> int:
         return 1
     verdict = decide(_age_minutes(), bb, running, since)
     print(json.dumps({"bb": bb, **verdict}))
-    if verdict["dispatch"]:
-        r = subprocess.run(["gh", "workflow", "run", WORKFLOW], capture_output=True, text=True, timeout=60)
-        if r.returncode != 0:
-            print(f"dispatch failed: {(r.stderr or '').strip()[:200]}", file=sys.stderr)
-            return 1
-        print("dispatched", WORKFLOW)
-    return 0
+    return _start(WORKFLOW) if verdict["dispatch"] else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(news_main() if sys.argv[1:] == ["news"] else main())

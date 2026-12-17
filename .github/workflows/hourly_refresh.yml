@@ -33,6 +33,7 @@ jobs:
     permissions:
       contents: read
       issues: write          # integrity gate files/closes alert issues
+      actions: write         # to start News Watch when nobody has read the news
     timeout-minutes: 30
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -68,7 +69,8 @@ jobs:
 
       - name: Skip when the desk PC already refreshed
         # Supabase's free plan allows 5 GB of egress a month (exceeded in Nov-2026). When the PC's last refresh finished
-        # cleanly in the last 75 min, this run would only re-read the same pages, so everything below is skipped.
+        # cleanly in the last 75 min, this run would only re-read the same pages, so the refresh is skipped; the gate then
+        # acts on the verdict the PC stored (one small row), and announcements go out, so neither waits for a full run.
         id: pc
         run: python -m fetchers.bb_proxy covered >> "$GITHUB_OUTPUT"
 
@@ -90,7 +92,7 @@ jobs:
           xvfb-run -a --server-args="-screen 0 1920x1080x24 -ac" python weekly_fetch.py
 
       - name: Data integrity gate
-        if: always() && steps.pc.outputs.skip != 'true'
+        if: always() && (steps.pc.outputs.skip != 'true' || steps.pc.outputs.verdict == 'true')
         uses: ./.github/actions/integrity-gate
         with:
           fail-job: "false"   # the alert issue is the report; BB blocks this runner, the PC does the reading
@@ -102,10 +104,17 @@ jobs:
         # the refresh failed - a release already stored is still news. Not
         # always(): that also runs in a CANCELLED job and would race the
         # replacement run's announcer.
-        if: ${{ !cancelled() && steps.pc.outputs.skip != 'true' }}
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m engines.announce publish
+      - name: Start the news watch if nobody has read the news
+        # GitHub delivers News Watch's own half-hourly cron about twice a day, so with the PC off the press went unread for
+        # 14 h (14-Dec-2026). This job is started by the cloud clock, which does not drop runs.
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python watchdog.py news
       - name: Summarise log
         if: always()
         run: |

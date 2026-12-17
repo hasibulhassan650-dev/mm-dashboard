@@ -43,12 +43,47 @@ def test_no_database_means_github_reads(monkeypatch):
     assert P.pc_covered(NOW) is False
 
 
-def test_the_hourly_workflow_skips_every_heavy_step_when_the_pc_covered_the_hour():
+def _step(name):
     wf = (ROOT / ".github/workflows/hourly_refresh.yml").read_text(encoding="utf-8")
     assert "python -m fetchers.bb_proxy covered >> \"$GITHUB_OUTPUT\"" in wf
-    for step in ("Run light refresh", "Data integrity gate", "Announce new BB releases"):
-        block = wf.split(f"- name: {step}", 1)[1].split("- name:", 1)[0]
-        assert "steps.pc.outputs.skip != 'true'" in block, step
+    return wf.split(f"- name: {name}", 1)[1].split("- name:", 1)[0]
+
+
+def test_the_hourly_workflow_skips_the_refresh_when_the_pc_covered_the_hour():
+    assert "if: steps.pc.outputs.skip != 'true'" in _step("Run light refresh")
+    # the gate runs either after this job's own refresh or on the PC's stored verdict, never by re-reading the database
+    assert "steps.pc.outputs.skip != 'true' || steps.pc.outputs.verdict == 'true'" in _step("Data integrity gate")
+
+
+def test_an_hour_the_pc_covers_still_announces_and_still_watches_the_news():
+    """Both were skipped with the refresh, so BB's releases reached the desk up to 7 h late while the PC was reading."""
+    for step in ("Announce new BB releases", "Start the news watch"):
+        assert "if: ${{ !cancelled() }}" in _step(step), step
+
+
+def _run(monkeypatch, tmp_path, quality, minutes_ago=10):
+    eng = create_engine("sqlite:///:memory:")
+    dbmod.Base.metadata.create_all(eng)
+    s = sessionmaker(bind=eng)()
+    s.add(dbmod.PipelineRun(run_utc=NOW - datetime.timedelta(minutes=minutes_ago), kind="refresh", quality=quality))
+    s.add(dbmod.PipelineRun(run_utc=NOW - datetime.timedelta(minutes=300), kind="refresh", quality='{"ok": true, "old": 1}'))
+    s.commit()
+    monkeypatch.setattr(dbmod, "get_session", lambda: sessionmaker(bind=eng)())
+    out = tmp_path / "integrity.json"
+    return P.stored_verdict(str(out), NOW), out
+
+
+def test_the_gate_acts_on_the_verdict_the_pc_stored(monkeypatch, tmp_path):
+    """14-Dec-2026: issue #77 kept saying 'pc-silent' for hours after the PC was back; a defect the PC finds waited as long."""
+    import json
+    ok, out = _run(monkeypatch, tmp_path, '{"ok": false, "issues": ["omo: x"], "open_failures": []}')
+    assert ok and json.loads(out.read_text(encoding="utf-8")) == {"ok": False, "issues": ["omo: x"], "open_failures": []}
+
+
+def test_a_stale_or_crashed_verdict_is_never_acted_on(monkeypatch, tmp_path):
+    for quality, minutes in (('{"ok": true}', 80), ('{"ok": null, "error": "crashed"}', 10), ("not json", 10)):
+        ok, out = _run(monkeypatch, tmp_path, quality, minutes)
+        assert not ok and not out.exists(), (quality, minutes)
 
 
 def test_github_never_takes_a_backup_it_cannot_keep():
