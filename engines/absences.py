@@ -123,10 +123,12 @@ def confirm_absences(session, dataset: str, fetched_dates: Iterable,
                      ) -> List[datetime.date]:
     """Record the working days BB's own page did not carry.
 
-    Two conditions, both required:
+    Three conditions, all required:
 
       * the date sits inside a calendar month this fetch returned IN FULL (not
         a rolling tail — see `_anchored_windows`);
+      * the page does not print a row on the closed day(s) right after it, which
+        would be this day's figures misdated, not missing;
       * we hold no row for it either. A day we already have is not a gap, and
         a day we have that BB no longer shows is evidence about BB's archive,
         never about what BB published.
@@ -149,6 +151,14 @@ def confirm_absences(session, dataset: str, fetched_dates: Iterable,
     missing = []
     for lo, hi in windows:
         missing += EX.missing_working_days(set(got) | have, lo, hi, holidays)
+
+    # A row BB printed on a day the banks were CLOSED is some working day's figures under the wrong date, so the page does
+    # not "carry no row" for the working day before it. 08-Oct-2026 was written off here as BB's omission while the same
+    # page held its figures dated Saturday 10-Oct; the excuse silenced the gap for two months. Such a day stays a gap until
+    # it is proven (engines.repair.interbank_closed_day_target) or someone looks.
+    from calendar_utils import is_working_day, previous_working_day
+    misdated = {previous_working_day(d, holidays) for d in got if not is_working_day(d, holidays)}
+    missing = [d for d in missing if d not in misdated]
 
     recorded: List[datetime.date] = []
     for d in missing:

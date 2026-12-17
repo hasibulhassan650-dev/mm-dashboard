@@ -59,6 +59,20 @@ def _since_note(ep: dict) -> str:
     return f" (failing since at least {str(ep['first_failed_utc'])[:10]})" if ep.get("truncated") else ""
 
 
+_GAP_LINE = re.compile(r"^freshness: (\w+): \d+ working day\(s\) missing INSIDE")
+
+
+def _written_off(session, message: str) -> str:
+    """The days of a gap line that are still holes, or ''. Such a line also disappears when its day is recorded as a known
+    hole, and 'cleared' then reads as 'filled' (08-Oct-2026: 'cleared after 7d' while the day was still missing)."""
+    m = _GAP_LINE.match(message or "")
+    if not m:
+        return ""
+    from engines.absences import absent_dates
+    holes = {d.isoformat() for d in absent_dates(session, m.group(1))}
+    return ", ".join(d for d in re.findall(r"\d{4}-\d{2}-\d{2}", message) if d in holes)
+
+
 def record(session, report: dict, now: datetime.datetime | None = None) -> dict:
     """Fold one integrity report into the ledger. Returns what changed."""
     now = now or datetime.datetime.utcnow()
@@ -107,8 +121,9 @@ def record(session, report: dict, now: datetime.datetime | None = None) -> dict:
             row.resolved_at = now
             lived = now - (row.first_seen or now)
             hours = lived.total_seconds() / 3600
-            row.resolution = (f"cleared after {lived.days}d {int(hours % 24)}h "
-                              f"({row.occurrences} sighting(s))")
+            holes = _written_off(session, row.message)
+            row.resolution = (f"{'NOT FILLED, recorded as a known hole (' + holes + ')' if holes else 'cleared'} after "
+                              f"{lived.days}d {int(hours % 24)}h ({row.occurrences} sighting(s))")
             closed += 1
 
     session.flush()

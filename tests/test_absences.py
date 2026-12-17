@@ -384,3 +384,48 @@ class TestAHoleOfOursIsNeverCalledBBs:
         assert row.get("known_losses") == 1
         assert not row.get("known_absences"), "our loss was reported as BB's"
         assert "OUR record" in audit.render(rep)
+
+
+class TestAMisdatedDayIsNotAnOmission:
+    """BB printed Thursday 08-Oct-2026's interbank FX dated Saturday 10-Oct. The page 'carried no row' for the 8th, so it was
+    written off as BB's omission, the gap line disappeared, the ledger said 'cleared after 7d', and the day stayed wrong for
+    two months. A row on a closed day is evidence that the working day before it WAS published."""
+
+    GAP, SAT = D(2026, 10, 8), D(2026, 10, 10)
+
+    def _page(self):
+        return _working_days(D(2026, 10, 1), D(2026, 10, 15), skip=(self.GAP,))
+
+    def test_the_day_before_a_closed_day_row_is_not_written_off(self):
+        s = _mem()
+        _store(s, self._page())
+        assert absences.confirm_absences(s, "fxmarket", self._page() + [self.SAT], NO_HOLIDAYS) == []
+        assert absences.confirm_absences(s, "fxmarket", self._page(), NO_HOLIDAYS) == [self.GAP], \
+            "without the closed-day row the page really does omit it"
+
+    def test_figures_stored_on_a_closed_day_are_reported(self, monkeypatch):
+        import validate
+        s = _mem()
+        day = D.today() - datetime.timedelta(days=7)
+        while day.weekday() != 5:
+            day -= datetime.timedelta(days=1)
+        _store(s, [day - datetime.timedelta(days=2), day, day + datetime.timedelta(days=1)])
+        bind = s.get_bind()
+        monkeypatch.setattr(validate, "get_session", lambda: sessionmaker(bind=bind)())
+        issues = [i for i in validate.integrity_check(limit_per_rule=200)["issues"] if "banks were closed" in i]
+        assert len(issues) == 1 and issues[0].startswith("fxmarket") and str(day) in issues[0], issues
+
+    def test_the_ledger_never_calls_a_written_off_day_cleared(self):
+        from db import DataIssue
+        from engines.guardian import record
+        s = _mem()
+        line = f"freshness: fxmarket: 1 working day(s) missing INSIDE the series — {self.GAP}"
+        for hole, says in ((True, "NOT FILLED"), (False, "cleared")):
+            record(s, {"issues": [line]})
+            if hole:
+                absences.record_loss(s, "fxmarket", self.GAP, "overwritten")
+            else:
+                s.query(DataAbsence).delete()
+            record(s, {"issues": []})
+            s.commit()
+            assert s.query(DataIssue).one().resolution.startswith(says)

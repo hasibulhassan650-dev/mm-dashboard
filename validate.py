@@ -1705,6 +1705,13 @@ def integrity_check(limit_per_rule: int = 8) -> dict:
                     pass
             if not present:
                 continue
+            # The mirror image of a gap: figures stored on a day the banks were closed belong to another day (BB dated
+            # Thursday 08-Oct-2026's interbank FX 'Saturday 10-Oct', and nothing noticed for two months). GSOM is left
+            # out: its settlement date is the day the page was printed, weekends included.
+            closed = [] if ds.key == "secondary" else sorted(d for d in present if not is_working_day(d, hol))
+            if closed:
+                add(ds.key, f"rows dated on a day the banks were closed: {', '.join(f'{d} ({d:%a})' for d in closed[:6])}"
+                            f" — BB printed another day's figures under that date, or the calendar misses a working day")
             gaps = _EXPECT.missing_working_days(
                 present, max(min(present), today - datetime.timedelta(days=45)),
                 max(present), holidays=_holidays_set())
