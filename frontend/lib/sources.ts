@@ -222,6 +222,7 @@ export const PAGE_SOURCES_EXEMPT: Record<string, string> = {
   "/guardian": "data-integrity monitor: it reports on the sources, it is not a data page",
   "/export": "downloads of the other pages' data, which carry their sources",
   "/desk": "desk entries are typed in by the desk, never Bangladesh Bank data",
+  "/login": "the sign-in form: it shows no data, so there is nothing to source",
   "/portfolio": "the desk's own holdings, entered by the desk",
   "/glossary": "definitions of terms only, no data is shown",
   "/explore": "free exploration over many datasets; a single source line would mislead",
